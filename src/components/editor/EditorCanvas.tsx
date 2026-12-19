@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Album, AlbumElement, Page } from '@/types/album'
 import { MIN_ELEMENT_SIZE, PAGE_GAP, PAGE_HEIGHT, PAGE_WIDTH } from '@/lib/designTokens'
@@ -123,6 +123,16 @@ export function EditorCanvas({
   const pageSize = album.pageSize ?? { width: PAGE_WIDTH, height: PAGE_HEIGHT }
   const surfaceWidth = pageSize.width * 2 + PAGE_GAP
   const surfaceHeight = pageSize.height
+  // 仅给有内容的页预留滚动空间，内部命中测试仍采用跨页坐标。
+  const contentWidth = leftPage && rightPage ? surfaceWidth : pageSize.width
+  const viewport = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = viewport.current
+    if (!node) return
+    const right = leftPage && rightPage?.id === activePageId
+    node.scrollLeft = right ? node.scrollWidth - node.clientWidth : 0
+    node.scrollTop = 0
+  }, [activePageId, leftPage?.id, rightPage?.id])
 
   /** 元素所在的页面（用于把交互结果写回正确的页面） */
   const pageOfElement = useCallback(
@@ -565,7 +575,8 @@ export function EditorCanvas({
 
   return (
     <div
-      className="relative flex h-full w-full items-center justify-center overflow-auto"
+      ref={viewport}
+      className="relative flex h-full w-full overflow-auto"
       style={{ cursor }}
       onDragOver={(event) => {
         if (dropTarget) event.preventDefault()
@@ -573,12 +584,18 @@ export function EditorCanvas({
       onDrop={handleDrop}
     >
       <div
-        className="relative shrink-0"
+        className="relative m-auto shrink-0"
+        style={{ width: contentWidth * zoom + 80, height: surfaceHeight * zoom + 80, overflow: 'clip' }}
+      >
+      <div
+        className="absolute"
         style={{
           width: surfaceWidth,
           height: surfaceHeight,
+          left: 40 - (leftPage ? 0 : rightPageOffset * zoom),
+          top: 40,
           transform: `scale(${zoom})`,
-          transformOrigin: 'center center',
+          transformOrigin: 'top left',
           // 给书本一点真实的厚度：外阴影 + 底部投影
           filter: 'drop-shadow(0 34px 60px rgba(0,0,0,0.62)) drop-shadow(0 8px 18px rgba(0,0,0,0.4))',
         }}
@@ -772,6 +789,7 @@ export function EditorCanvas({
             }
           />
         )}
+      </div>
       </div>
     </div>
   )

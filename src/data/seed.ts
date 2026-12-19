@@ -37,27 +37,23 @@ const g = (id: string) => ({ natural: demoNatural(id) })
 export function createDemoAlbum(): Album {
   const now = new Date().toISOString()
   const pages: Page[] = [
-    /* ---------------------------------------------------------- 封面 */
+    /* 卷首 */
     page(
-      '封面',
+      '湖水有几种蓝',
       'cover',
-      { color: PAPER.dark, paper: 'plain', vignette: 0.5 },
+      { color: PAPER.cream, paper: 'plain', vignette: 0.12 },
       [
-        shape('rect', { x: 40, y: 40, width: PAGE_WIDTH - 80, height: PAGE_HEIGHT - 80, stroke: 'rgba(232,220,196,0.28)', strokeWidth: 1 }),
-        shape('rect', { x: 48, y: 48, width: PAGE_WIDTH - 96, height: PAGE_HEIGHT - 96, stroke: 'rgba(232,220,196,0.14)', strokeWidth: 1 }),
-        text('label', 'TRAVEL ALBUM · NO.01', { x: 80, y: 86, width: 300, color: 'rgba(232,220,196,0.72)' }),
-        sticker('travel-compass', { x: 580, y: 74, scale: 0.8, rotation: 6, opacity: 0.5 }),
-
-        photo('ph_lake_02', { x: 110, y: 168, width: 500, height: 400, style: 'plain', ...g('ph_lake_02') }),
-
-        text('title', '九寨沟旅记', { x: 110, y: 596, width: 500, fontSize: 64, color: '#f2ead8', align: 'left' }),
-        shape('line', { x: 112, y: 686, width: 180, height: 2, stroke: 'rgba(232,220,196,0.5)', strokeWidth: 2 }),
-        text('handen', 'Into the valley of blue water', { x: 110, y: 700, width: 480, fontSize: 32, color: 'rgba(232,220,196,0.82)' }),
-
-        dateEl('2026-08-12', { x: 110, y: 762, endDate: '2026-08-16', format: 'dot', fontSize: 17, color: 'rgba(232,220,196,0.7)' }),
-        text('caption', '四川 · 阿坝 · 九寨沟 ｜ 12 个瞬间', { x: 110, y: 796, width: 460, color: 'rgba(232,220,196,0.55)' }),
-
-        stamp('九寨沟', { x: 486, y: 742, subText: '2026.08', width: 132, rotation: -7, color: '#c9705a', distress: 0.42, opacity: 0.92 }),
+        text('handen', '01.', { x: 86, y: 104, width: 320, fontSize: 94, color: '#a14930' }),
+        text('title', '湖水有几种蓝', { x: 88, y: 263, width: 565, fontSize: 59, color: '#36392f' }),
+        shape('line', { x: 91, y: 377, width: 62, height: 3, stroke: '#aa5c3f', strokeWidth: 3 }),
+        text('body', '沿着栈道走了一圈，\n每拐一个弯，水就换一种颜色。\n你说最喜欢树影底下那种。', {
+          x: 88, y: 430, width: 570, fontSize: 33, color: '#555347',
+        }),
+        shape('rect', { x: 92, y: 682, width: 375, height: 115, fill: '#ead7aa', stroke: '#c6a06f', rotation: -4 }),
+        shape('rect', { x: 100, y: 690, width: 359, height: 99, stroke: '#ae885f', rotation: -4 }),
+        text('label', 'JIUZHAIGOU   •   入园券', { x: 121, y: 711, width: 330, fontSize: 21, rotation: -4, color: '#62472e' }),
+        text('label', '2026.08.12     /     No. 0812', { x: 124, y: 749, width: 330, fontSize: 17, rotation: -4, color: '#785439' }),
+        stamp('九寨沟', { x: 392, y: 653, subText: '2026.08', width: 135, rotation: 12, color: '#ac4d31', distress: 0.42, opacity: 0.92 }),
       ],
     ),
 
@@ -352,9 +348,9 @@ export function createDemoAlbum(): Album {
   return {
     id: newAlbumId(),
     title: '九寨沟旅行记',
-    subtitle: '一段被山水记住的日子',
+    subtitle: '在山里住了五天。\n回来后，最想念的还是那片水。',
     theme: 'travel',
-    coverPhotoId: 'ph_lake_02',
+    coverPhotoId: 'ph_lake_01',
     startDate: '2026-08-12',
     endDate: '2026-08-16',
     location: JIUZHAIGOU_LOCATION,

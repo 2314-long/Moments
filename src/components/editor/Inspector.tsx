@@ -1,3 +1,5 @@
+import { ArtStudio } from '@/components/materials/ArtStudio'
+import { resizeArt } from '@/lib/artStyles'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlignCenter,
@@ -533,9 +535,19 @@ function TextSettings({
   patchData: PatchData
 }) {
   const updateSelected = usePatch()
+  const theme = useEditorStore(state => state.album?.theme)
+  const [art, setArt] = useState(false)
 
   return (
     <>
+      {element.kind === 'art-text' && <>
+        <button className="btn-primary w-full" onClick={() => setArt(true)}>选择艺术字样式</button>
+        {art && <ArtStudio theme={theme} key={element.id} initial={element} onCancel={() => setArt(false)}
+          onSave={(text, choice) => {
+            updateSelected(el => el.kind === 'art-text' ? resizeArt(el, choice, text) : el, '修改艺术字样式')
+            setArt(false)
+          }} />}
+      </>}
       <Section title="内容">
         <textarea
           value={element.data.text}
@@ -785,9 +797,9 @@ function StickerSettings({
     <Section title="贴纸">
       <div className="space-y-2">
         <div className="text-[10px] text-ink-500">
-          {element.data.render === 'svg' ? '矢量贴纸可自由换色' : '字形贴纸（emoji）'}
+          {element.data.render === 'pack' ? (element.data.svgId?.startsWith('lucide/') ? '可换色线稿' : '彩色矢量贴纸') : element.data.render === 'svg' ? '矢量贴纸可自由换色' : '字形贴纸（emoji）'}
         </div>
-        {element.data.render === 'svg' && (
+        {(element.data.render === 'svg' || element.data.svgId?.startsWith('lucide/')) && (
           <ColorRow
             label="颜色"
             value={element.data.tint ?? '#cccccc'}

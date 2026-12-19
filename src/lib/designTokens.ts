@@ -297,7 +297,7 @@ export interface ThemeToken {
 }
 
 export const THEMES: Record<AlbumTheme, ThemeToken> = {
-  travel: { id: 'travel', name: '旅行', cover: '#3d5a6c', coverAccent: '#6d8fa3', foil: '#e8dcc4', paper: 'plain', mood: '地图 / 车票 / 邮戳' },
+  travel: { id: 'travel', name: '旅行', cover: '#1c514d', coverAccent: '#6d8fa3', foil: '#eed5a1', paper: 'plain', mood: '地图 / 车票 / 邮戳' },
   graduation: { id: 'graduation', name: '毕业', cover: '#2f4858', coverAccent: '#5b7a8c', foil: '#f0e6cf', paper: 'grid', mood: '学士帽 / 纸条 / 手写祝福' },
   love: { id: 'love', name: '恋爱', cover: '#8c5a5a', coverAccent: '#b98383', foil: '#f6e7dd', paper: 'dot', mood: '爱心 / 花 / 双人合影' },
   birthday: { id: 'birthday', name: '生日', cover: '#8a6a3d', coverAccent: '#b98f5e', foil: '#faf1dd', paper: 'noise', mood: '蜡烛 / 彩带 / 票根' },

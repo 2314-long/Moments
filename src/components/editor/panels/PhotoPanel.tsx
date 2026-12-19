@@ -1,3 +1,4 @@
+import { usePhotoUrl } from '@/hooks/usePhotoUrl'
 import { useRef, useState } from 'react'
 import { ImagePlus, Search, Trash2 } from 'lucide-react'
 import type { PhotoAsset } from '@/types/album'
@@ -168,6 +169,7 @@ function PhotoCard({
   onDelete?: () => void
 }) {
   const [hovered, setHovered] = useState(false)
+  const { url } = usePhotoUrl(asset.id)
   const ratio = asset.width / Math.max(1, asset.height)
 
   return (
@@ -197,7 +199,7 @@ function PhotoCard({
         style={{ aspectRatio: '1 / 1' }}
       >
         <img
-          src={asset.url}
+          src={url ?? undefined}
           alt={asset.name ?? ''}
           draggable={false}
           loading="lazy"

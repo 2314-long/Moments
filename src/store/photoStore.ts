@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import type { PhotoAsset } from '@/types/album'
 import { demoAssets } from '@/data/seed'
-import { resolveAssetUrl } from '@/storage/assetResolver'
 import { idbModels } from '@/storage/idb'
 
 interface PhotoState {
@@ -81,9 +80,6 @@ export async function initPhotoLibrary(): Promise<void> {
   }
 
   usePhotoStore.getState().setAssets([...uploaded, ...demoAssets()])
-
-  // 后台预热：把需要 blob 解析的地址提前取好，避免打开编辑器时闪空白
-  void Promise.all(uploaded.map((a) => resolveAssetUrl(a)))
 }
 
 export async function readPhotoMeta(): Promise<PhotoAsset[]> {

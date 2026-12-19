@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   BookMarked,
   FileText,
@@ -38,6 +38,7 @@ import { buildPage } from '@/ai/layoutEngine'
 export function EditorPage() {
   const { albumId = '' } = useParams()
   const navigate = useNavigate()
+  const requestedPage = useLocation().state?.pageId
   const album = useEditorStore((state) => state.album)
   const loadAlbum = useEditorStore((state) => state.loadAlbum)
   const closeAlbum = useEditorStore((state) => state.closeAlbum)
@@ -82,9 +83,9 @@ export function EditorPage() {
     const source = useLibraryStore.getState().albums.find((a) => a.id === albumId)
     // 存档还没读完时不要急着判定「找不到」，否则硬刷新会永久停在 404
     if (!source) return
-    loadAlbum(source)
+    loadAlbum(source, requestedPage)
     return () => closeAlbum()
-  }, [albumId, libraryReady, loadAlbum, closeAlbum])
+  }, [albumId, libraryReady, loadAlbum, closeAlbum, requestedPage])
 
   /* ---------------------------------------------------------- 自动保存 */
 
@@ -324,7 +325,7 @@ export function EditorPage() {
         onRedo={() => useEditorStore.getState().redo()}
         onSave={handleSaveNow}
         onShare={() => navigate(`/share/${album.share?.slug ?? album.id}`)}
-        onPreview={() => navigate(`/album/${album.id}/read`)}
+        onPreview={() => navigate(`/album/${album.id}/read/${Math.max(0, pageIndex)}`)}
         onRename={(title) =>
           useEditorStore.getState().setAlbumMeta({ title }, '重命名纪念册')
         }

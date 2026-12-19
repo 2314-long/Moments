@@ -1,3 +1,4 @@
+import { usePhotoUrl } from '@/hooks/usePhotoUrl'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -111,7 +112,7 @@ export function PhotoLibraryPage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="studio library flex h-full flex-col overflow-hidden">
       <header className="flex shrink-0 items-center gap-3 px-6 py-4">
         <Link to="/" className="tool-btn h-9 w-9" title="返回书架">
           <ArrowLeft className="h-4 w-4" />
@@ -183,6 +184,7 @@ export function PhotoLibraryPage() {
             <div className="sticky top-0 z-10 mt-4 flex items-center gap-3 rounded-xl bg-ink-800/95 px-3.5 py-2 backdrop-blur">
               <span className="text-xs text-ink-200">已选中 {selected.length} 张</span>
               <div className="flex-1" />
+              <Link to="/create" state={{ photoIds: selected }} className="studio-button small">做成纪念册</Link>
               <button
                 className="btn bg-clay-600 !py-1 !text-xs text-white hover:bg-clay-500"
                 onClick={() => setConfirmDelete(true)}
@@ -215,22 +217,17 @@ export function PhotoLibraryPage() {
                   <button
                     className="absolute inset-0 h-full w-full"
                     onClick={() => {
-                      if (!selecting) return
+                      if (!selecting) setSelecting(true)
                       setSelected((prev) =>
                         prev.includes(asset.id)
                           ? prev.filter((id) => id !== asset.id)
                           : [...prev, asset.id],
                       )
                     }}
+                    aria-pressed={isSelected}
                     aria-label={asset.name ?? '未命名照片'}
                   >
-                    <img
-                      src={asset.url}
-                      alt={asset.name ?? ''}
-                      loading="lazy"
-                      draggable={false}
-                      className="h-full w-full object-cover"
-                    />
+                    <LibraryPhoto id={asset.id} />
                   </button>
 
                   {/* 信息条 */}
@@ -311,4 +308,9 @@ export function PhotoLibraryPage() {
       <Toast toast={toast} />
     </div>
   )
+}
+
+function LibraryPhoto({ id }: { id: string }) {
+  const { url } = usePhotoUrl(id)
+  return url ? <img src={url} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" /> : null
 }

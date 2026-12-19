@@ -1,3 +1,6 @@
+import { suggestedArt, type ArtChoice } from '@/lib/artStyles'
+import { packSticker } from '@/lib/packSticker'
+import { freePosition } from '@/lib/placement'
 import { create } from 'zustand'
 import type {
   Album,
@@ -93,13 +96,13 @@ export interface EditorState {
   addElements: (elements: AlbumElement[], label?: string) => void
   addPhotoElement: (
     asset: PhotoAsset,
-    opts?: { x?: number; y?: number; style?: PhotoStyle; pageId?: string },
+    opts?: { x?: number; y?: number; style?: PhotoStyle; pageId?: string; autoPlace?: boolean },
   ) => void
-  addTextElement: (preset: TextPreset, opts?: { x?: number; y?: number; pageId?: string; text?: string }) => void
-  addArtTextElement: (templateId?: ArtTextTemplate, opts?: { x?: number; y?: number; pageId?: string; text?: string }) => void
+  addTextElement: (preset: TextPreset, opts?: { x?: number; y?: number; pageId?: string; text?: string; autoPlace?: boolean }) => void
+  addArtTextElement: (templateId?: ArtTextTemplate, opts?: { choice?: ArtChoice; x?: number; y?: number; pageId?: string; text?: string; autoPlace?: boolean }) => void
   addStickerElement: (
     stickerId: string,
-    opts?: { x?: number; y?: number; pageId?: string },
+    opts?: { x?: number; y?: number; pageId?: string; autoPlace?: boolean },
   ) => void
   addNoteElement: (opts?: { x?: number; y?: number; pageId?: string }) => void
   addStampElement: (opts?: { x?: number; y?: number; pageId?: string }) => void
@@ -486,6 +489,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         filterStrength: 1,
       },
     }
+    if (opts.autoPlace) placeNewItem(get().album, pageId, element)
     // 添加元素与登记照片清单属于同一次用户操作，合并为一条历史记录
     get().commit('添加照片', (album) => {
       const page = album.pages.find((p) => p.id === pageId)
@@ -526,31 +530,25 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       },
     }
     element.height = measuredTextHeight(element)
+    if (opts.autoPlace) placeNewItem(get().album, pageId, element)
     appendToPage(get, pageId, element, '添加文字')
   },
 
   addArtTextElement: (templateId = 'travel', opts = {}) => {
     const pageId = get().resolveTargetPage(opts.pageId)
     if (!pageId) return
-    const byTemplate = {
-      handwritten: { text: '写下这一刻', font: FONT_STACK.hand, color: '#394a67', accent: '#a66c50', rotation: -2 },
-      travel: { text: '抵达山海之间', font: FONT_STACK.hand, color: '#31566a', accent: '#c78b4d', rotation: -1 },
-      cinema: { text: 'THE MOMENT', font: FONT_STACK.sans, color: '#f2e5c8', accent: '#9b3f3d', rotation: 0 },
-      magazine: { text: 'WEEKEND NOTES', font: FONT_STACK.sans, color: '#252525', accent: '#e6b8a2', rotation: 0 },
-      seal: { text: '纪念', font: FONT_STACK.serif, color: '#9e3d32', accent: '#9e3d32', rotation: -4 },
-      calligraphy: { text: '山川入梦', font: FONT_STACK.hand, color: '#2b3025', accent: '#9b6d36', rotation: -3 },
-    }[templateId]
+    const design = opts.choice ?? suggestedArt(templateId)
     const element: AlbumElement = {
       id: newElementId(), kind: 'art-text', x: opts.x ?? 110, y: opts.y ?? 300,
       width: templateId === 'seal' ? 180 : 430, height: templateId === 'seal' ? 180 : 104,
-      rotation: byTemplate.rotation, opacity: 1, locked: false, shadow: 0.18,
+      rotation: templateId === 'seal' ? -4 : 0, opacity: 1, locked: false, shadow: 0.18,
       data: {
-        text: opts.text ?? byTemplate.text, preset: 'title', fontFamily: byTemplate.font, fontSize: templateId === 'seal' ? 58 : 42,
-        fontWeight: templateId === 'magazine' ? 800 : 700, italic: false, letterSpacing: templateId === 'cinema' ? 5 : 1.5,
-        lineHeight: 1.25, color: byTemplate.color, align: 'center', templateId, accentColor: byTemplate.accent,
+        text: opts.text ?? '山海相逢', preset: 'title', fontSize: templateId === 'seal' ? 54 : 42,
+        italic: false, letterSpacing: 1, lineHeight: 1.25, align: 'center', ...design,
       },
     }
     element.height = Math.max(element.height, measuredTextHeight(element))
+    if (opts.autoPlace) placeNewItem(get().album, pageId, element)
     appendToPage(get, pageId, element, '添加艺术字')
   },
 
@@ -558,7 +556,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const pageId = get().resolveTargetPage(opts.pageId)
     if (!pageId) return
     const element = buildStickerElement(stickerId, opts)
-    if (element) appendToPage(get, pageId, element, '添加贴纸')
+    if (!element) return
+    if (opts.autoPlace) placeNewItem(get().album, pageId, element)
+    appendToPage(get, pageId, element, '添加贴纸')
   },
 
   addNoteElement: (opts = {}) => {
@@ -1019,6 +1019,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 type Getter = () => EditorState
 
 /** 把元素直接追加到指定页面（不依赖 activePageId），并选中它 */
+function placeNewItem(album: Album | null, pageId: string, element: AlbumElement) {
+  const page = album?.pages.find(p => p.id === pageId)
+  if (album && page) Object.assign(element, freePosition(element, album.pageSize, page.elements))
+}
+
 function appendToPage(
   get: Getter,
   pageId: string,
@@ -1096,11 +1101,11 @@ function reorder(
   })
 }
 
-function buildStickerElement(
+export function buildStickerElement(
   stickerId: string,
   opts: { x?: number; y?: number },
 ): AlbumElement | null {
-  const def = STICKER_INDEX.get(stickerId)
+  const def = STICKER_INDEX.get(stickerId) ?? packSticker(stickerId)
   if (!def) return null
   return {
     id: newElementId(),

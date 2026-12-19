@@ -126,6 +126,8 @@ const PageFaceContent = memo(function PageFaceContent({
           return (
             <div
               key={element.id}
+              data-paper-element={element.id}
+              data-paper-kind={element.kind}
               style={{
                 position: 'absolute',
                 left: element.x,
@@ -142,6 +144,7 @@ const PageFaceContent = memo(function PageFaceContent({
           )
         })}
       </div>
+      {effSide !== 'single' && <div className={'paper-fold ' + effSide} />}
     </div>
   )
 })

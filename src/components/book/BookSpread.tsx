@@ -266,7 +266,7 @@ function FlippingLeaf({
    */
   return (
     <div
-      className="absolute top-0"
+      data-turn="" className="absolute top-0"
       style={{
         left,
         width: size.width,
@@ -312,7 +312,7 @@ function FlippingLeaf({
          *    （实测照片与文字的左右顺序会整体对调）。
          */
         <div
-          className="absolute inset-0"
+          data-turn-back={thickness} className="absolute inset-0"
           style={{
             // 厚度位移随进度收敛到 0：落地那一帧背面正好在 Z=0，
             // 与接替它的静止页表面重合，交接不产生缩放跳变
@@ -326,24 +326,7 @@ function FlippingLeaf({
         </div>
       )}
 
-      {/* 纸板抬离桌面时整体压暗，正中（90°）最暗 */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundColor: `rgba(12,10,8,${Math.sin(Math.PI * t) * 0.10})`,
-          zIndex: 5,
-        }}
-      />
-      {/* 掠过纸面的高光 */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `linear-gradient(${
-            side === 'left' ? '270deg' : '90deg'
-          }, rgba(255,250,238,${Math.sin(Math.PI * t) * 0.08}) 0%, rgba(255,250,238,0) 62%)`,
-          zIndex: 6,
-        }}
-      />
+      <div className="gloss-mask"><div data-gloss="" /></div>
     </div>
   )
 }
@@ -384,13 +367,6 @@ function BookSpreadImpl({
   const t = flip?.progress ?? 0
   const angle = t * 180
 
-  /* 动态阴影：跟着纸板运动，抬起时增强、落下时收敛 */
-  // 抬起的整体强度（90° 最强）；落平帧没有纸叶，直接归零
-  const lift = landed ? 0 : Math.sin(Math.PI * t)
-  // 纸叶在右侧时，阴影落在右页；越过中线后逐渐移到左页
-  const shadowOnRight = flip ? Math.max(0, 1 - t * 1.55) : 0
-  const shadowOnLeft = flip ? Math.max(0, (t - 0.45) * 1.85) : 0
-
   return (
     <div
       className={className}
@@ -417,7 +393,7 @@ function BookSpreadImpl({
       {/* ── 书本本体：自己的透视上下文（不与纸叶共享 3D 排序）────── */}
       <div
         className="absolute inset-0"
-        style={{ perspective: 3400, perspectiveOrigin: '50% 44%' }}
+        style={{ perspective: 4100, perspectiveOrigin: '50% 44%' }}
       >
         <div
           className="absolute inset-0"
@@ -449,14 +425,7 @@ function BookSpreadImpl({
                 会导致翻页时凹陷消失、翻完又回来。 */}
             {BOOK_GAP > 0 && <PageFoldShade side="left" height={size.height} />}
 
-            {/* 翻动纸板投在左页上的阴影 */}
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background: `linear-gradient(270deg, rgba(0,0,0,${0.22 * shadowOnLeft * lift}) 0%, rgba(0,0,0,0) 68%)`,
-                zIndex: 20,
-              }}
-            />
+            <div data-shadow="left" />
           </div>
 
           <div
@@ -478,14 +447,7 @@ function BookSpreadImpl({
             {/* 右页内缘的折痕：同理，BOOK_GAP=0 时不画 */}
             {BOOK_GAP > 0 && <PageFoldShade side="right" height={size.height} />}
 
-            {/* 翻动纸板投在右页上的阴影 */}
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background: `linear-gradient(90deg, rgba(0,0,0,${0.26 * shadowOnRight * lift}) 0%, rgba(0,0,0,0) 68%)`,
-                zIndex: 20,
-              }}
-            />
+            <div data-shadow="right" />
           </div>
 
         </div>
@@ -497,7 +459,7 @@ function BookSpreadImpl({
         <div
           className="absolute inset-0"
           data-leaf-layer=""
-          style={{ perspective: 3400, perspectiveOrigin: '50% 44%', zIndex: 40 }}
+          style={{ perspective: 4100, perspectiveOrigin: '50% 44%', zIndex: 40 }}
         >
           <FlippingLeaf
             front={flip.leafFront}

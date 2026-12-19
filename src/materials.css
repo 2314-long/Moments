@@ -1,0 +1,65 @@
+/* 各封面的标题与图案使用同一画幅。 */
+.cover-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cover-modal.studio-modal{width:min(880px,96vw)}
+.cover-modal .modal-top{margin-bottom:8px}
+.cover-modal .studio-field{padding:8px 12px;margin:4px 0 10px}
+.cover-modal .cover-picker{margin:3px 0 10px}
+.cover-modal .cover-picker button{width:52px;height:62px}
+.cover-modal .theme-choice{gap:6px}
+.cover-modal .theme-choice button{height:48px}
+.cover-modal .studio-button{padding:10px 22px}
+.cover-modal .cover-edit>div:last-child{min-width:0}
+.cover-edit{display:grid;grid-template-columns:minmax(170px, .85fr) minmax(0,1.3fr);gap:52px;align-items:center}
+.edit-preview{margin:12px;transform:rotate(-4deg)}
+.cover-modal .cover-choices{margin-bottom:16px}
+.cover-choices legend{font-size:14px;color:var(--dim)}
+.creation .shelf-story{gap:16px}
+.creation .shelf-center{padding-bottom:30px}
+.creation .hero-book .cover-art,.creation .hero-book .cameo{animation:engrave .46s ease-out}
+@keyframes engrave{from{opacity:.25;transform:translateY(2%) scale(.96)}}
+.linen .cover-lettering{text-wrap:balance}
+.linen:not([data-theme=travel]) .cover-lettering{font-size:8cqw;line-height:1.18;max-height:2.36em}
+.linen[data-theme=graduation] .cover-label{top:10%;font-family:Georgia,serif}
+.linen[data-theme=graduation] .cover-date{top:86%;font-size:3.7cqw}
+.linen[data-theme=graduation] .cover-lettering{font-family:"ZCOOL XiaoWei",serif;letter-spacing:.16em}
+.linen[data-theme=love] .cover-lettering{top:72%;font-family:"Zhi Mang Xing",serif;font-size:10.4cqw}
+.linen[data-theme=love] .cover-label{font-style:italic}
+.linen[data-theme=love] .cover-date{top:82%}
+.linen[data-theme=birthday] .cover-lettering,.linen[data-theme=friends] .cover-lettering{top:18%;font-family:"ZCOOL KuaiLe",serif;font-size:9.4cqw;letter-spacing:.04em;transform:translateY(-50%) rotate(-4deg)}
+.linen[data-theme=birthday] .cover-label,.linen[data-theme=friends] .cover-label{top:78%;font-size:3.7cqw}
+.linen[data-theme=birthday] .gold,.linen[data-theme=friends] .cover-lettering{background:none;-webkit-text-fill-color:#ffefd1;text-shadow:.45cqw .5cqw 0 #c36147}
+.linen[data-theme=birthday] .cover-date{top:84%}
+.linen[data-theme=birthday] .candle{transform-box:fill-box;transform-origin:bottom center}
+.hero-book .candle{animation:flicker 1.5s ease-in-out infinite alternate}
+.hero-book g:nth-child(even)>.candle{animation-delay:-.7s}
+@keyframes flicker{from{transform:scaleY(.91) skewX(-5deg)}to{transform:scaleY(1.08) skewX(7deg)}}
+.linen[data-theme=family] .cover-label{top:86%;letter-spacing:.32em}
+.linen[data-theme=family] .cover-lettering{top:76%;font-family:"ZCOOL XiaoWei",serif}
+.linen[data-theme=family] .cover-date{display:none}
+.linen[data-theme=daily] .gold{width:57%;left:26%;background:none;-webkit-text-fill-color:#284a47;filter:none}
+.linen[data-theme=daily] .cover-label{top:14%;letter-spacing:.25em}
+.linen[data-theme=daily] .cover-lettering{top:26%;font-family:"Long Cang",serif;font-size:8.9cqw;letter-spacing:.015em}
+.linen[data-theme=daily] .cover-date{top:76%;letter-spacing:.03em}
+.linen[data-theme=minimal] .gold{left:17%;text-align:left;background:none;-webkit-text-fill-color:#f9f8ef;font-family:system-ui,sans-serif;letter-spacing:.06em}
+.linen[data-theme=minimal] .cover-lettering{top:24%;font-size:7.3cqw;font-weight:300}
+.linen[data-theme=minimal] .cover-label{top:11%;font-size:3cqw;left:34%;letter-spacing:.24em}
+.linen[data-theme=minimal] .cover-date{top:80%;left:46%;font-size:3.3cqw}
+.linen[data-theme=vintage] .cover-label{top:12%}
+.linen[data-theme=vintage] .cover-date{top:84%;font-size:3.5cqw}
+.linen[data-theme=vintage] .cover-lettering{top:75%;font-family:"ZCOOL XiaoWei",serif}
+@media(max-width:700px){
+  .cover-edit{grid-template-columns:minmax(0,1fr);gap:18px}
+  .edit-preview{width:110px;justify-self:center}
+  .cover-chip{width:24px}
+  .creation .shelf-center{--volume:clamp(106px,19svh,177px);padding:10px 0 18px}
+  .creation .shelf-story{gap:12px}
+  .cover-modal .theme-choice button{height:41px}
+  .cover-modal.studio-modal{padding:14px}
+  .cover-modal .modal-top{margin-bottom:0}
+  .cover-modal .cover-choices{margin-bottom:8px}
+}
+@media(max-height:780px) and (min-width:701px){
+  .cover-modal.studio-modal{max-height:96%;padding:15px 24px}
+  .cover-modal .theme-choice button{height:44px}
+  .cover-modal .cover-choices{margin-bottom:8px}
+}

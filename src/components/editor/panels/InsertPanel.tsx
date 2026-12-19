@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ArtStudio } from '@/components/materials/ArtStudio'
 import {
   Image as ImageIcon,
   StickyNote,
@@ -20,6 +22,8 @@ import { TEXT_PRESET_LIST } from '@/lib/designTokens'
  */
 
 export function InsertPanel({ onSwitch }: { onSwitch: (panel: LeftPanel) => void }) {
+  const theme = useEditorStore(state => state.album?.theme)
+  const [art, setArt] = useState(false)
   const addTextElement = useEditorStore((state) => state.addTextElement)
   const addArtTextElement = useEditorStore((state) => state.addArtTextElement)
   const addNoteElement = useEditorStore((state) => state.addNoteElement)
@@ -30,11 +34,15 @@ export function InsertPanel({ onSwitch }: { onSwitch: (panel: LeftPanel) => void
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
+      {art && <ArtStudio theme={theme} onCancel={() => setArt(false)} onSave={(text, choice) => {
+        addArtTextElement(choice.templateId, { choice, text, autoPlace: true })
+        setArt(false)
+      }} />}
       <div className="px-3 pb-2 pt-3">
         <div className="mb-2 text-[10px] tracking-wider text-ink-500">添加到当前页</div>
         <div className="grid grid-cols-2 gap-1.5">
           <ToolTile icon={<ImageIcon className="h-4 w-4" />} label="照片" onClick={() => onSwitch('photos')} />
-          <ToolTile icon={<Sparkles className="h-4 w-4" />} label="艺术字" onClick={() => addArtTextElement()} />
+          <ToolTile icon={<Sparkles className="h-4 w-4" />} label="艺术字" onClick={() => setArt(true)} />
           <ToolTile icon={<Smile className="h-4 w-4" />} label="贴纸" onClick={() => onSwitch('stickers')} />
           <ToolTile
             icon={<StickyNote className="h-4 w-4" />}

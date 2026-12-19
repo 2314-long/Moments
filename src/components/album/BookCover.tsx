@@ -1,225 +1,89 @@
+import { CoverArtwork } from './CoverArtwork'
+import type { CSSProperties } from 'react'
 import type { Album } from '@/types/album'
 import { usePhotoUrl } from '@/hooks/usePhotoUrl'
 import { THEMES } from '@/lib/designTokens'
 
-/**
- * 纪念册「实体书封面」。
- *
- * 首页卡片、分享页、创建完成页都用同一个组件，
- * 保证「一本书」的视觉语言在任何地方都一致：
- *   封面底 + 封面照片 + 烫金标题 + 书脊 + 右侧露出的纸页厚度
- */
-
-export interface BookCoverProps {
-  album: Album
-  width: number
-  height: number
-  /** 是否显示右侧露出的内页厚度 */
-  showPages?: boolean
-  className?: string
-  /** 精装布面纹理 */
-  textured?: boolean
+export const CLOTHS = {
+  jade: { name: '松石绿', color: '#1c514d' },
+  chestnut: { name: '栗棕', color: '#863e2c' },
+  indigo: { name: '靛蓝', color: '#31445e' },
 }
 
-export function BookCover({
-  album,
-  width,
-  height,
-  showPages = true,
-  className,
-  textured = true,
-}: BookCoverProps) {
-  const theme = THEMES[album.theme]
-  const { url } = usePhotoUrl(album.coverPhotoId)
+type CoverData = Pick<Album, 'theme' | 'title' | 'cloth' | 'coverPhotoId' | 'startDate' | 'createdAt' | 'photoIds' | 'id'>
+type CoverProps = { album: CoverData; width?: number; height?: number; showPages?: boolean }
 
-  const padding = width * 0.075
-  const photoHeight = height * 0.44
-  const photoWidth = width - padding * 2
+export function clothColor(album: Pick<Album, 'cloth' | 'theme'>) {
+  return album.cloth ? CLOTHS[album.cloth].color : THEMES[album.theme].cover
+}
 
+const labels = {
+  travel: 'VOYAGE', daily: 'JOURNAL', minimal: 'MOMENTS', birthday: 'BIRTHDAY', graduation: 'GRADUATION',
+  vintage: 'MEMORIES', family: 'FAMILY', love: 'OUR STORY', friends: 'FRIENDS',
+}
+const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+function useCover(album: CoverData) {
+  const id = album.coverPhotoId ?? album.photoIds[0]
+  const { url, asset } = usePhotoUrl(id)
+  const date = (album.startDate || album.createdAt).slice(0, 7)
+  const demo = album.id === 'alb_demo_jiuzhaigou'
+  // 静态封面无需等待本地素材索引加载。
+  const src = url ?? (demo && id === 'ph_lake_01' ? '/demo/lake-01.png' : null)
+  return {
+    src, demo, asset,
+    label: demo && album.theme === 'travel' ? 'JIUZHAIGOU' : labels[album.theme],
+    date: [months[Number(date.slice(5)) - 1], date.slice(0, 4)].filter(Boolean).join('  '),
+  }
+}
+
+export function BookCover({ album, width, height, showPages = true }: CoverProps) {
+  const { src, demo, label, date } = useCover(album)
+  const style = { width, height, '--cloth': clothColor(album) } as CSSProperties
   return (
-    <div className={className} style={{ width, height, position: 'relative' }}>
-      {/* 右侧露出的内页：制造「这是一本厚书」的错觉 */}
-      {showPages && (
-        <>
-          <div
-            className="absolute rounded-r-[3px]"
-            style={{
-              top: height * 0.015,
-              bottom: height * 0.015,
-              left: width - 1,
-              width: 5,
-              background: 'linear-gradient(90deg, #e8e2d4 0%, #d8d1c1 55%, #c4bcab 100%)',
-              boxShadow: '1px 0 3px rgba(0,0,0,0.3)',
-            }}
-          />
-          <div
-            className="absolute rounded-r-[2px]"
-            style={{
-              top: height * 0.028,
-              bottom: height * 0.028,
-              left: width + 4,
-              width: 3,
-              background: 'linear-gradient(90deg, #ddd6c6 0%, #cbc3b2 100%)',
-              opacity: 0.85,
-            }}
-          />
-        </>
-      )}
-
-      {/* 封面本体 */}
-      <div
-        className="relative h-full w-full overflow-hidden rounded-[3px]"
-        style={{
-          backgroundColor: theme.cover,
-          boxShadow:
-            '0 26px 44px -20px rgba(0,0,0,0.75), 0 6px 14px -6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.07)',
-        }}
-      >
-        {/* 布面纹理 */}
-        {textured && (
-          <div
-            className="pointer-events-none absolute inset-0 opacity-[0.5]"
-            style={{
-              backgroundImage: `repeating-linear-gradient(45deg, rgba(255,255,255,0.028) 0 1px, transparent 1px 3px),
-                repeating-linear-gradient(-45deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 3px)`,
-            }}
-          />
-        )}
-        {/* 书脊高光与暗部 */}
-        <div
-          className="pointer-events-none absolute inset-y-0 left-0"
-          style={{
-            width: width * 0.11,
-            background:
-              'linear-gradient(90deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.06) 45%, rgba(255,255,255,0.05) 78%, transparent 100%)',
-          }}
-        />
-        <div
-          className="pointer-events-none absolute inset-y-0 left-0"
-          style={{ width: 1.5, background: 'rgba(0,0,0,0.35)' }}
-        />
-        {/* 顶部光泽 */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: 'linear-gradient(165deg, rgba(255,255,255,0.1) 0%, transparent 34%)',
-          }}
-        />
-
-        {/* 烫金细框 */}
-        <div
-          className="pointer-events-none absolute rounded-[2px]"
-          style={{
-            left: padding * 0.42,
-            right: padding * 0.42,
-            top: padding * 0.42,
-            bottom: padding * 0.42,
-            border: `1px solid ${hexAlpha(theme.foil, 0.22)}`,
-          }}
-        />
-
-        {/* 封面照片 */}
-        <div
-          className="absolute overflow-hidden"
-          style={{
-            left: padding,
-            top: padding * 1.5,
-            width: photoWidth,
-            height: photoHeight,
-            backgroundColor: 'rgba(0,0,0,0.18)',
-            boxShadow: '0 8px 20px -10px rgba(0,0,0,0.7)',
-          }}
-        >
-          {url ? (
-            <img src={url} alt="" className="h-full w-full select-none object-cover" draggable={false} />
-          ) : (
-            <div className="h-full w-full bg-gradient-to-br from-white/10 to-transparent" />
-          )}
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{ boxShadow: `inset 0 0 0 1px ${hexAlpha(theme.foil, 0.18)}` }}
-          />
+    <div className={showPages ? 'binding bound' : 'binding'} style={style} aria-hidden="true">
+      {showPages && <span className="silk-ribbon" />}
+      <div className="linen" data-theme={album.theme}>
+        {album.theme === 'travel' ? <div className="gilt-rule" /> : <CoverArtwork key={album.theme} theme={album.theme} src={src} />}
+        <div className="gold cover-label">{label}</div>
+        {album.theme === 'travel' && <div className="cameo">
+          {src ? <img draggable={false} alt="" src={src} /> : <div className="engraving" />}
+          {(!src || (demo && album.coverPhotoId?.startsWith('ph_lake'))) && <span className="gold-sun" />}
+        </div>}
+        <div className="cover-lettering gold" style={{ fontSize: album.title.length > 9 ? '6.3cqw' : album.title.length > 7 ? '7.4cqw' : undefined }}>
+          {album.title}
         </div>
-
-        {/* 标题区 */}
-        <div
-          className="absolute"
-          style={{ left: padding, right: padding, top: padding * 1.5 + photoHeight + height * 0.045 }}
-        >
-          <div
-            className="font-serif"
-            style={{
-              fontSize: Math.max(13, width * 0.105),
-              lineHeight: 1.24,
-              color: theme.foil,
-              letterSpacing: width * 0.008,
-              textShadow: '0 1px 2px rgba(0,0,0,0.4)',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
-            }}
-          >
-            {album.title}
-          </div>
-          <div
-            className="mt-1.5 h-[1.5px]"
-            style={{ width: width * 0.22, background: hexAlpha(theme.foil, 0.42) }}
-          />
-        </div>
-
-        {/* 底部信息 */}
-        <div
-          className="absolute flex items-end justify-between"
-          style={{ left: padding, right: padding, bottom: padding * 1.1 }}
-        >
-          <div
-            className="text-[9px] uppercase tracking-[0.2em]"
-            style={{ color: hexAlpha(theme.foil, 0.62) }}
-          >
-            {album.location?.name ?? formatRange(album.startDate, album.endDate)}
-          </div>
-          <div
-            className="text-[9px] tracking-[0.14em]"
-            style={{ color: hexAlpha(theme.foil, 0.5) }}
-          >
-            {album.pages.length} 页
-          </div>
-        </div>
+        <div className="gold cover-date">{date}</div>
+        <div key={clothColor(album)} className="foil-shine" />
       </div>
     </div>
   )
 }
 
-/**
- * 翻开后的内封。它与 BookCover 使用同一套尺寸、主题色和布面纹理，
- * 但不重复正面的照片、标题和页码。
- */
-export function BookCoverInside({ album, width, height }: Pick<BookCoverProps, 'album' | 'width' | 'height'>) {
-  const theme = THEMES[album.theme]
-
+export function BookCoverInside({ album, width, height, end = false }: CoverProps & { album: Album; end?: boolean }) {
+  const { src, asset, label, date } = useCover(album)
+  const first = album.pages[0]
+  const repeated = first?.elements.some(el => el.kind === 'photo' && el.data.photoId === (album.coverPhotoId ?? album.photoIds[0]))
+  if (end || repeated || (!album.coverPhotoId && !album.photoIds.length)) {
+    return (
+      <div className={'endpaper ' + (end ? 'right' : 'left')} style={{ width, height, '--cloth': clothColor(album) } as CSSProperties} aria-hidden="true">
+        <div className="endpaper-rule" />
+        <span>{end ? 'FIN' : label}</span>
+        <svg width="272" height="200" viewBox="0 0 272 200" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="146" cy="60" r="24" fill="#c99d5d" stroke="none" />
+          {Array.from({ length: 13 }, (_, n) => <path key={n} transform={'rotate(' + (n * 15 - 90) + ' 146 60)'} d="M146 26V13" />)}
+          <path d="M7 133 79 64 112 95 128 82 166 114 204 69 265 133M56 133 95 92 136 133M131 133 155 105M144 133 194 92 238 133" />
+          <path d="M9 139H263M34 148H119M129 148H245M51 157H169M181 157H218M89 166H186M113 175H156" />
+        </svg>
+        <em>{date}</em>
+        <div className={'paper-fold ' + (end ? 'right' : 'left')} />
+      </div>
+    )
+  }
   return (
-    <div
-      className="relative h-full w-full overflow-hidden rounded-[3px]"
-      style={{
-        width,
-        height,
-        backgroundColor: theme.cover,
-        boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.07)',
-      }}
-      aria-hidden="true"
-    >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.5]"
-        style={{
-          backgroundImage: `repeating-linear-gradient(45deg, rgba(255,255,255,0.028) 0 1px, transparent 1px 3px),
-            repeating-linear-gradient(-45deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 3px)`,
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0"
-        style={{ width: 2, background: 'rgba(0,0,0,0.22)' }}
-      />
+    <div className="frontispiece" style={{ width, height, '--cloth': clothColor(album) } as CSSProperties} aria-hidden="true">
+      {src ? <img src={src} alt="" draggable={false} /> : <div className="engraving" />}
+      <div><span>{asset?.location?.name ?? label}</span><span>01</span></div>
     </div>
   )
 }
@@ -228,22 +92,5 @@ export function formatRange(start?: string, end?: string): string {
   if (!start) return ''
   const s = start.slice(0, 10).replace(/-/g, '.')
   if (!end || end.slice(0, 10) === start.slice(0, 10)) return s
-  return `${s} — ${end.slice(0, 10).replace(/-/g, '.')}`
-}
-
-/** 把 #rrggbb 转成带透明度的 rgba */
-export function hexAlpha(hex: string, alpha: number): string {
-  const normalized = hex.replace('#', '')
-  const full =
-    normalized.length === 3
-      ? normalized
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : normalized
-  const num = Number.parseInt(full.slice(0, 6), 16)
-  const r = (num >> 16) & 255
-  const g = (num >> 8) & 255
-  const b = num & 255
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  return s + ' — ' + end.slice(end.slice(0, 4) === start.slice(0, 4) ? 5 : 0, 10).replace(/-/g, '.')
 }

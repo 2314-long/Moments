@@ -27,6 +27,30 @@ importers:
         specifier: 5.0.1
         version: 5.0.1(@types/react@18.3.12)(react@18.3.1)
     devDependencies:
+      '@fontsource/long-cang':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/ma-shan-zheng':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/zcool-kuaile':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/zcool-qingke-huangyou':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/zcool-xiaowei':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/zhi-mang-xing':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@iconify-json/fluent-emoji-flat':
+        specifier: 1.2.6
+        version: 1.2.6
+      '@iconify-json/lucide':
+        specifier: 1.2.165
+        version: 1.2.165
       '@types/node':
         specifier: 22.10.2
         version: 22.10.2
@@ -42,6 +66,9 @@ importers:
       autoprefixer:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.4.49)
+      emojibase-data:
+        specifier: ^17.0.0
+        version: 17.0.0(emojibase@18.0.0)
       postcss:
         specifier: 8.4.49
         version: 8.4.49
@@ -293,6 +320,33 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/long-cang@5.3.1':
+    resolution: {integrity: sha512-b25H6IY3DH9fG8LDHQ8jxRqyXKOk3EoN4x8/86JbtqjMpWtlUHwPxDDn3sMRI8sTUBBmi8li1gfC17lmVCRHVw==}
+
+  '@fontsource/ma-shan-zheng@5.3.2':
+    resolution: {integrity: sha512-/x334MDLjSHKFl3RJXESY7wEC/TrhDvoKoURbY5O30a4WWUZf1C92vmTetkOT+lPr4zOe/dDTdur28jUghxMIw==}
+
+  '@fontsource/zcool-kuaile@5.3.1':
+    resolution: {integrity: sha512-bu6Lk4hQE42fC/Ub0i02kHRqFe48jvW3KSwkmGJC73ieFXqCtcr0tI2TFDLJK/atDVgo78rE/wb4lcKYvjQZ7Q==}
+
+  '@fontsource/zcool-qingke-huangyou@5.3.1':
+    resolution: {integrity: sha512-PLS/PzS2KR8VlkugJmUWe/zNahpOxYTqAJvSnuT2dePZiNVXIXeMOlAjt3sI3+cxFRLA/FpeoXW82wvVe6wxNQ==}
+
+  '@fontsource/zcool-xiaowei@5.3.1':
+    resolution: {integrity: sha512-CMeScckBLTo45L5pB+8w9/uXw+5qrd12GwI4mHzf7uA/8myJA4ttlJTnMEcjywjQJFURig+voJnIFxngV8JrMg==}
+
+  '@fontsource/zhi-mang-xing@5.3.1':
+    resolution: {integrity: sha512-AA3GAngMQH3wKgmgqfEd2HARgyN0Ga6nBhLUHoLZB0xt6Lbn9zXIpXbXelmj8pzuIr7jFQmNAeRAgUCFtrgGlA==}
+
+  '@iconify-json/fluent-emoji-flat@1.2.6':
+    resolution: {integrity: sha512-RY47RgPb47fYUiyrA64sIOL0+UU02s29sXpNBbIQRBUlPlfNFTKUmZDERGuxDs/7yNGWqQYvuaSYM1M4fRXlUw==}
+
+  '@iconify-json/lucide@1.2.165':
+    resolution: {integrity: sha512-S0nKm59gQlAkDFmda2PTUMWJG+QytmeEUULwhlGKTCxdm4Q8S9/bnNN9GF26GR253h/u5RUEWaYkR0WclW3AcA==}
+
+  '@iconify/types@2.0.0':
+    resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -582,6 +636,15 @@ packages:
 
   electron-to-chromium@1.5.434:
     resolution: {integrity: sha512-7EeFW9OLf1NN9NKQP9xdOE/XKqjxv7JDPP6AEAkHli11+Fae1OaLoNuAf13hQv1PPNtuES0pLQSPk2+fS3s8ww==}
+
+  emojibase-data@17.0.0:
+    resolution: {integrity: sha512-Yvgb5AWoHViHV/gq1qr5ZAarcBip+B27/ZLRsUJkbgAEaLlZ/fof9g882LTpmEpyhBNEC0m2SEmItljHsTygjA==}
+    peerDependencies:
+      emojibase: '*'
+
+  emojibase@18.0.0:
+    resolution: {integrity: sha512-5PG+EEt5zQ9qvqdHZw61+T9iz96g+r621QS/w8jEzPg+3mjzAdjl8LPLc+e9ABv/yboNfMwEair7aK9qKnwAbQ==}
+    engines: {node: '>=20.0.0'}
 
   es-errors@1.3.0:
     resolution: {integrity: sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==}
@@ -1172,6 +1235,28 @@ snapshots:
   '@esbuild/win32-x64@0.24.2':
     optional: true
 
+  '@fontsource/long-cang@5.3.1': {}
+
+  '@fontsource/ma-shan-zheng@5.3.2': {}
+
+  '@fontsource/zcool-kuaile@5.3.1': {}
+
+  '@fontsource/zcool-qingke-huangyou@5.3.1': {}
+
+  '@fontsource/zcool-xiaowei@5.3.1': {}
+
+  '@fontsource/zhi-mang-xing@5.3.1': {}
+
+  '@iconify-json/fluent-emoji-flat@1.2.6':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/lucide@1.2.165':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify/types@2.0.0': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -1400,6 +1485,12 @@ snapshots:
   dlv@1.1.3: {}
 
   electron-to-chromium@1.5.434: {}
+
+  emojibase-data@17.0.0(emojibase@18.0.0):
+    dependencies:
+      emojibase: 18.0.0
+
+  emojibase@18.0.0: {}
 
   es-errors@1.3.0: {}
 

@@ -1,119 +1,149 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import type { Album } from '@/types/album'
-import { BookCover, BookCoverInside } from '@/components/album/BookCover'
-import { BOOK_GAP } from '@/components/book/BookSpread'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import type { Album, Page } from '@/types/album'
+import { BookCover, BookCoverInside, clothColor } from '@/components/album/BookCover'
+import { BookPage } from '@/components/book/BookPage'
 
-type OpeningPhase = 'focus' | 'center' | 'opening' | 'pages' | 'handoff'
-
-interface OpeningRequest {
+type Snapshot = { box: DOMRect; transform: string }
+type Journey = {
   album: Album
-  rect: { left: number; top: number; width: number; height: number }
-}
-
-interface OpeningContextValue {
   opening: boolean
-  openingPhase: OpeningPhase | null
+  start: Snapshot
+  left?: Page
+  right?: Page
+  single: boolean
+}
+type OpeningContextValue = {
+  opening: boolean
+  featuredId: string
+  feature: (id: string) => void
   openAlbum: (album: Album, source: HTMLElement) => void
+  closeAlbum: (album: Album, pages: [string | null, string | null]) => void
 }
 
 const OpeningContext = createContext<OpeningContextValue | null>(null)
 
 export function useBookOpening() {
   const value = useContext(OpeningContext)
-  if (!value) throw new Error('useBookOpening must be used inside BookOpeningProvider')
+  if (!value) throw new Error('BookOpeningProvider missing')
   return value
 }
 
-export function BookOpeningProvider({ children }: { children: React.ReactNode }) {
-  const [request, setRequest] = useState<OpeningRequest | null>(null)
-  const [phase, setPhase] = useState<OpeningPhase>('focus')
-
-  const openAlbum = useCallback((album: Album, source: HTMLElement) => {
-    if (request) return
-    const rect = source.getBoundingClientRect()
-    setPhase('focus')
-    setRequest({ album, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } })
-  }, [request])
-
-  useEffect(() => {
-    if (!request) return
-    const timers = [
-      window.setTimeout(() => setPhase('center'), 70),
-      window.setTimeout(() => setPhase('opening'), 580),
-      window.setTimeout(() => setPhase('pages'), 1240),
-      window.setTimeout(() => setPhase('handoff'), 1740),
-      window.setTimeout(() => setRequest(null), 1980),
-    ]
-    return () => timers.forEach(window.clearTimeout)
-  }, [request])
-
-  const value = useMemo(
-    () => ({ opening: Boolean(request), openingPhase: request ? phase : null, openAlbum }),
-    [openAlbum, phase, request],
-  )
-
-  return (
-    <OpeningContext.Provider value={value}>
-      {children}
-      {request && <OpeningOverlay request={request} phase={phase} />}
-    </OpeningContext.Provider>
-  )
+export function Daylight() {
+  return <div className="daylight" aria-hidden="true">
+    {Array.from({ length: 14 }, (_, i) =>
+      <i key={i} style={{
+        left: ((i * 47 + 8) % 98) + '%', top: ((i * 23 + 16) % 98) + '%',
+        animationDelay: -i * 1.7 + 's', animationDuration: 11 + i % 6 + 's',
+      }} />)}
+  </div>
 }
 
-function OpeningOverlay({ request, phase }: { request: OpeningRequest; phase: OpeningPhase }) {
-  const { album, rect } = request
-  // 与 Reader.useFitScale 完全一致：BookSpread 使用原始页面坐标，
-  // 只在外层缩放。不能把缩放后的尺寸传进 BookSpread，否则元素仍按
-  // 720×900 页面坐标绘制，会造成图片/文字与页面几何错位。
-  const baseSpreadWidth = album.pageSize.width * 2 + BOOK_GAP
-  const fitScale = Math.max(
-    0.15,
-    Math.min(
-      (window.innerWidth - 172) / baseSpreadWidth,
-      (window.innerHeight - 172) / album.pageSize.height,
-      1.3,
-    ),
-  )
-  const centeredWidth = baseSpreadWidth * fitScale
-  const centeredHeight = album.pageSize.height * fitScale
-  // 首页封面预览是 196×261，阅读器页面是 720×900，二者纵横比不同。
-  // 必须分别按目标页面的宽、高缩放，不能只按宽度等比放大。
-  const coverScaleX = (album.pageSize.width / 196) * fitScale
-  const coverScaleY = (album.pageSize.height / 261) * fitScale
-  const startTransform = `translate(${rect.left}px, ${rect.top}px) rotate(-0.7deg) scale(${rect.width / 196})`
-  const isCenter = phase !== 'focus'
-  const isOpening = phase === 'opening' || phase === 'pages'
-  const isPages = phase === 'pages' || phase === 'handoff'
-  const isHandoff = phase === 'handoff'
+function measure(element: HTMLElement): Snapshot {
+  const cover = element.querySelector('.float-volume')
+  return { box: element.getBoundingClientRect(), transform: cover ? getComputedStyle(cover).transform : 'none' }
+}
 
-  return (
-    <div
-      className={`book-opening-overlay ${isHandoff ? 'is-handoff' : ''}`}
-      aria-live="polite"
-      aria-label={`正在打开《${album.title}》`}
-    >
-      <div className={`book-opening-backdrop ${isCenter ? 'is-centered' : ''} ${isOpening ? 'is-opening' : ''} ${isPages ? 'is-pages' : ''}`} />
-      <div
-        className={`book-opening-stage ${isCenter ? 'is-centered' : ''} ${isOpening ? 'is-opening' : ''} ${isPages ? 'is-pages' : ''}`}
-        style={{
-          '--book-start-transform': startTransform,
-          '--book-centered-width': `${centeredWidth}px`,
-          '--book-centered-height': `${centeredHeight}px`,
-          '--book-cover-scale-x': String(coverScaleX),
-          '--book-cover-scale-y': String(coverScaleY),
-        } as React.CSSProperties}
-      >
-        <div className="book-opening-cover">
-          <div className="book-opening-cover-turn">
-            <div className="book-opening-cover-front">
-              <BookCover album={album} width={196} height={261} showPages={false} />
-            </div>
-            <div className="book-opening-cover-back">
-              <BookCoverInside album={album} width={196} height={261} />
-            </div>
-          </div>
-        </div>
+export function BookOpeningProvider({ children }: { children: ReactNode }) {
+  const [trip, travel] = useState<Journey | null>(null)
+  const [featuredId, feature] = useState('')
+  function openAlbum(album: Album, source: HTMLElement) {
+    feature(album.id)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    travel({ album, opening: true, start: measure(source), right: album.pages[0],
+      single: matchMedia('(max-width: 700px)').matches })
+  }
+
+  function closeAlbum(album: Album, ids: [string | null, string | null]) {
+    feature(album.id)
+    const source = document.querySelector<HTMLElement>('[data-book-frame]')
+    if (!source || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const single = source.dataset.single === 'true'
+    const [left, right] = ids.map(id => album.pages.find(p => p.id === id))
+    travel({ album, opening: false, start: measure(source), left: single ? undefined : left,
+      right: single ? left ?? right : right, single })
+  }
+
+  return <OpeningContext.Provider value={{ opening: !!trip, featuredId, feature, openAlbum, closeAlbum }}>
+    <div className="h-full" data-journey={trip ? (trip.opening ? 'open' : 'close') : undefined}>{children}</div>
+    {trip && <OpeningOverlay trip={trip} travel={travel} />}
+  </OpeningContext.Provider>
+}
+
+/** 以书架和阅读区的实际矩形为起止点，合书时反向播放同一轨迹。 */
+function OpeningOverlay({ trip, travel }: { trip: Journey; travel: (next: null) => void }) {
+  const overlay = useRef<HTMLDivElement>(null)
+  const { album, opening, single, left, right } = trip
+  const { width, height } = album.pageSize
+
+  useLayoutEffect(() => {
+    const root = overlay.current!
+    const moving = root.querySelector<HTMLElement>('.journey-book')!
+    const hinge = root.querySelector<HTMLElement>('.journey-hinge')!
+    const shadows = root.querySelector<HTMLElement>('.journey-shadow')!
+    const animations: Animation[] = []
+    const done = () => travel(null)
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') done()
+    }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('resize', done)
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(opening ? '[data-book-frame]' : '[data-shelf-book]')
+      if (!target || !moving.animate) return done()
+      const shelf = opening ? trip.start : measure(target)
+      const spread = opening ? measure(target).box : trip.start.box
+      const pageWidth = single ? spread.width : spread.width / 2
+      const x = spread.right - pageWidth / 2
+      const y = spread.top + spread.height / 2
+      const transform = (cx: number, cy: number, w: number) =>
+        'translate3d(' + (cx - width / 2) + 'px,' + (cy - height / 2) + 'px,0) scale(' + w / width + ')'
+      const from = transform(shelf.box.left + shelf.box.width / 2, shelf.box.top + shelf.box.height / 2, shelf.box.width)
+      const to = transform(x, y, pageWidth)
+      const run = (node: HTMLElement, frames: Keyframe[]) => {
+        const animation = node.animate(frames, {
+          duration: opening ? 870 : 730, direction: opening ? 'normal' : 'reverse', fill: 'both',
+        })
+        animations.push(animation)
+        return animation
+      }
+      moving.style.visibility = 'visible'
+      const glide = run(moving, [
+        { transform: from + (shelf.transform === 'none' ? '' : ' ' + shelf.transform), offset: 0, easing: 'cubic-bezier(.24,.75,.21,1)' },
+        { transform: transform(x, y - 5, pageWidth * 1.016), offset: .49, easing: 'ease-out' },
+        { transform: to, offset: .83 }, { transform: to },
+      ])
+      run(hinge, [
+        { transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: .28, easing: 'cubic-bezier(.32,.05,.18,1)' },
+        { transform: single ? 'rotateY(-109deg)' : 'rotateY(-180deg)', offset: 1 },
+      ])
+      run(shadows, [{ opacity: .48 }, { opacity: .48, offset: .32 }, { opacity: 0, offset: .85 }, { opacity: 0 }])
+      glide.onfinish = done
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      animations.forEach(a => a.cancel())
+      window.removeEventListener('resize', done)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [trip, width, height, single, opening, travel])
+
+  return <div ref={overlay} className={opening ? 'journey unsealing' : 'journey'} onClick={() => travel(null)} aria-label={opening ? '打开纪念册' : '合上纪念册'}>
+    <div className="journey-book" style={{ width, height, '--cloth': clothColor(album) } as CSSProperties}>
+      <div className="journey-base book-shadow">
+        {right ? <BookPage size={album.pageSize} page={right} side={single ? 'single' : 'right'} thickness={0} />
+          : <BookCoverInside album={album} width={width} height={height} end />}
+        <div className="journey-shadow" />
+      </div>
+      <div className="journey-hinge">
+        <div className="journey-front"><BookCover album={album} showPages={false} /></div>
+        {!single && <div className="journey-back">
+          {left ? <BookPage size={album.pageSize} page={left} side="left" thickness={0} />
+            : <BookCoverInside album={album} width={width} height={height} />}
+        </div>}
       </div>
     </div>
-  )
+  </div>
 }

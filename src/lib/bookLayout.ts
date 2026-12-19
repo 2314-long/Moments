@@ -2,6 +2,17 @@ import type { Page } from '@/types/album'
 
 export type PageSpread = [number | null, number | null]
 
+/** 位移量相对可见的单张纸宽度计算，速度为朝翻动方向的 CSS px/ms。 */
+export function shouldTurnPage(progress: number, velocity: number): boolean {
+  if (velocity < -0.45) return false
+  return progress >= 0.3 || (progress >= 0.08 && velocity >= 0.48)
+}
+
+export function readerScale(width: number, height: number, page: {width: number; height: number}, single: boolean) {
+  const gutter = single ? 36 : 112
+  return Math.max(0.08, Math.min((width - gutter) / (page.width * (single ? 1 : 2)), (height - 16) / page.height, 1.3))
+}
+
 /** 首张纸右侧单独展开，其余纸张按「上一张背面 + 当前张正面」排列。 */
 export function buildDuplexSpreads(pages: Page[]): PageSpread[] {
   if (!pages.length) return [[null, null]]

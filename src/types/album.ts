@@ -187,7 +187,7 @@ export interface TextElement extends ElementBase {
 }
 
 /** 艺术字仍然是文字，而不是一张不可再编辑的图片。 */
-export type ArtTextTemplate = 'handwritten' | 'travel' | 'cinema' | 'magazine' | 'seal' | 'calligraphy'
+export type ArtTextTemplate = import('@/lib/artStyles').ArtEffect
 
 export interface ArtTextElement extends ElementBase {
   kind: 'art-text'
@@ -214,7 +214,7 @@ export interface StickerElement extends ElementBase {
     /** 贴纸字形（emoji 或 SVG 内容 id） */
     glyph: string
     /** 渲染方式：emoji 直出，或内置矢量图形 */
-    render: 'glyph' | 'svg'
+    render: 'glyph' | 'svg' | 'pack'
     svgId?: string
     category: StickerCategory
     /** 主色调，用于内置矢量图形 */
@@ -351,6 +351,8 @@ export interface Album {
   theme: AlbumTheme
   /** 新建实体书采用正反面顺序；未设置的旧册子沿用原跨页规则。 */
   pageLayout?: 'duplex'
+  /** 书衣独立于纸张主题，旧册子沿用主题默认色。 */
+  cloth?: 'jade' | 'chestnut' | 'indigo'
   /** 封面照片 */
   coverPhotoId?: ID
   startDate?: string

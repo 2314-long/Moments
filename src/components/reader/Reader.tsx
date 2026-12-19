@@ -1,39 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
-import type { Album, Page, PhotoAsset } from '@/types/album'
+import type { Album, Page } from '@/types/album'
 import { BOOK_GAP, BookSpread, type FlipVisual } from '@/components/book/BookSpread'
-import { BookCoverInside } from '@/components/album/BookCover'
+import { BookPage } from '@/components/book/BookPage'
+import { BookCoverInside, clothColor } from '@/components/album/BookCover'
 import { useBookOpening } from '@/components/transition/BookOpeningTransition'
-import { usePhotosReady } from '@/hooks/usePhotoUrl'
+import { AlbumElementView } from '@/components/elements/AlbumElementView'
+import { resolveAssetUrl } from '@/storage/assetResolver'
 import { usePhotoStore } from '@/store/photoStore'
-import { buildDuplexSpreads } from '@/lib/bookLayout'
+import { buildDuplexSpreads, readerScale, type PageSpread } from '@/lib/bookLayout'
 import { measuredTextHeight } from '@/lib/textLayout'
-
-/**
- * 沉浸式翻阅。
- *
- * ── 架构要点 ──────────────────────────────────────────────────
- *
- * 1. **页面是厚纸板，照片只是纸板上的内容。**
- *    渲染交给 components/book/BookPage：它是一块真正有厚度的长方体
- *    （正面 + 背面 + 四个侧面），不随照片大小变形。
- *
- * 2. **翻页状态机只在动画结束后提交逻辑页号。**
- *       IDLE → FLIPPING → ANIMATION → COMMIT → IDLE
- *    整个动画期间 album 与 spreadIndex 都不变，动画中的 DOM 因此
- *    不会被逻辑状态更新打断 —— 这是「翻完不闪」的前提。
- *
- * 3. **翻动中的纸板是一块真正的双面纸板。**
- *    正面 = 当前页，背面 = 翻过去之后的下一页（同一张纸的两面）。
- *    它始终位于最高层，绕书脊 0 → 180°，中途能看到纸叠侧边立起来。
- *
- * 4. **照片地址在打开阅读器之前就全部解析完**（usePhotosReady）。
- *    否则纸板的正反面各渲染一份时，后挂载的那一份会因为地址还没解析
- *    而先画成灰色占位图 —— 那就是之前「翻页闪一下」的真正原因。
- */
+import { easeSettle, FLIP_DURATION, useFlipDriver } from './useFlipDriver'
 
 export interface ReaderProps {
   album: Album
+  paused?: boolean
   /** 初始页索引 */
   initialIndex?: number
   onIndexChange?: (index: number) => void
@@ -63,581 +45,203 @@ function isTypingTarget(target: EventTarget | null): boolean {
   )
 }
 
-/** 完整翻页时长。真实纸板翻动需要让人看清「抬起 → 立起 → 越过 → 落下」 */
-export const FLIP_DURATION = 900
 
-/* ------------------------------------------------------------------ *
- * 缓动
- * ------------------------------------------------------------------ */
-
-/**
- * 纸板翻动曲线：**首尾速度都必须为 0**。
- *
- * 原意是「起手轻推（慢）→ 加速 → 中段较快 → 接近落下时减速」，
- * 但旧实现 `0.16·t³ + 0.56·t + 0.28·(1−(1−t)^3.6)` 做不到这件事：
- *
- *   · 线性项让 t=1 处的导数是 0.56（不减速）
- *   · easeOut 项在 t=0 处的导数是 1.008（起步也不慢）
- *   · 实测两端导数分别是 1.57 与 1.04 —— 是一条「快—慢—快」的曲线，
- *     和注释里写的意图正好相反。
- *
- * 后果很具体：60fps 下最后一帧只能走到 t≈0.98（纸板约 176.6°），
- * 而「最后一帧 → 落平帧」之间的那 3.4° 会被 perspective 放大 ——
- * 书口侧边缘一帧内平移约 6px，看起来就是「页一落下就动一下」。
- *
- * 换成真正的 S 曲线（`easeInOutCubic`，首尾导数为 0）之后，
- * 最后一帧的进度已经到 0.99997（≈179.99°），那一帧的位移降到 0.01px 级别。
- * 顺带起手也更像「把纸捏起来」，而不是被弹了一下。
- */
-const easePageTurn = (t: number): number =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-
-/** 落下时的轻微回落（overshoot 极小，只是让纸「贴」到位而不是砸到位） */
-const easeSettle = (t: number): number => {
-  const base = easePageTurn(t)
-  // 在最后 18% 加一点点回弹，幅度不超过 0.6%
-  const settle = Math.sin(t * Math.PI) * 0.006 * (1 - t)
-  return Math.min(1, base + settle)
-}
-
-const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3)
-const easeReturn = (t: number): number => 1 - Math.pow(1 - t, 2.6)
-
-/** 尊重系统的「减弱动态效果」设置 */
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false)
+function useMedia(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setReduced(query.matches)
-    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  return reduced
+    const media = window.matchMedia(query)
+    const change = () => setMatches(media.matches)
+    change()
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [query])
+  return matches
 }
 
-/**
- * 把旧版单面页面数组切成跨页。
- *
- * 第一张纸始终在右侧，左侧留给翻开的硬壳内封；这样从首页开书时，
- * 封面可直接绕书脊翻到左边，不会提前露出第一张内容页。
- */
 function buildLegacySpreads(pages: Page[]): Array<[number | null, number | null]> {
   if (!pages.length) return [[null, null]]
   const spreads: Array<[number | null, number | null]> = []
   spreads.push([null, 0])
-  let cursor = 1
+  const cursor = 1
   for (let index = cursor; index < pages.length; index += 2) {
     spreads.push([index, pages[index + 1] === undefined ? null : index + 1])
   }
   return spreads
 }
 
-/* ------------------------------------------------------------------ *
- * 翻页状态机
- * ------------------------------------------------------------------ */
 
-type FlipPhase = 'idle' | 'flipping'
-
-interface FlipState {
-  direction: 'next' | 'prev'
-  /** 0..1 动画进度 */
-  progress: number
-  /** 起始跨页下标 */
-  fromIndex: number
-  /** 目标跨页下标 */
-  toIndex: number
-  phase: FlipPhase
-}
-
-/**
- * 翻页驱动。
- *
- * `committed` 只有在动画完全结束后才更新 —— commit 时机是
- * 状态机里最容易被忽略、却直接决定「会不会闪」的一环。
- */
-function useFlipDriver(options: {
-  spreadCount: number
-  spreadIndex: number
-  onCommit: (spreadIndex: number) => void
-  reducedMotion: boolean
-}) {
-  const { spreadCount, spreadIndex, onCommit, reducedMotion } = options
-  const [flip, setFlip] = useState<FlipState | null>(null)
-  const [dragging, setDragging] = useState(false)
-
-  const rafRef = useRef<number | null>(null)
-  const busyRef = useRef(false)
-  const dragRef = useRef<{ direction: 'next' | 'prev'; progress: number } | null>(null)
-  /** 当前纸叶状态的可读副本，供 rAF 回调读取（避免闭包读到过期值） */
-  const flipRef = useRef<FlipState | null>(null)
-  flipRef.current = flip
-
-  const stopRaf = useCallback(() => {
-    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-    rafRef.current = null
-  }, [])
-
-  /**
-   * 落平后再提交。
-   *
-   * 这是「落地不跳」的关键：60fps 下动画的最后一帧永远落在 t=1 之前
-   * （约 t=0.98 → 纸板 179°），如果此时直接 commit，画面会从 179°
-   * 一下子跳成静止态 —— 差这 1° 在 570px 宽的页面上约等于 1px 错位，
-   * 文字边缘会明显「抖」一下（实测文字区域差异 7.7%）。
-   *
-   * 所以这里先额外渲染一帧「角度正好 180°」（progress = 1），
-   * 让纸叶背面与接替它的静止页完全重合，下一帧再真正切换逻辑页。
-   *
-   * 提交目标**只从 flip.toIndex 读**，不接受调用方传参：落平帧渲染的是
-   * `flip.toIndex` 那一屏，如果 commit 用别的值（拖拽途中被键盘/滚轮
-   * 改写过方向，或者动画途中点了进度圆点），就会出现「落平帧显示 A、
-   * 下一帧变成 B」的跳变 —— 正是这套设计要消灭的东西。
-   */
-  const settleThenCommit = useCallback(() => {
-    const target = flipRef.current?.toIndex
-    setFlip((current) => (current ? { ...current, progress: 1 } : current))
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null
-      busyRef.current = false
-      setFlip(null)
-      if (typeof target === 'number') onCommit(target)
-    })
-  }, [onCommit])
-
-  /** 弹回原位：同样要多渲染一帧「完全回到 0°」再卸下纸叶 */
-  const settleThenClear = useCallback(() => {
-    setFlip((current) => (current ? { ...current, progress: 0 } : current))
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null
-      busyRef.current = false
-      setFlip(null)
-    })
-  }, [])
-
-  /** 播放完整翻页 */
-  const animate = useCallback(
-    (direction: 'next' | 'prev') => {
-      // 动画进行中、或用户正用手指拖着纸叶时，不接受新的翻页指令 ——
-      // 否则纸叶的 direction/toIndex 会被改写，而松手时提交的是
-      // dragRef 里的方向，落平帧与提交帧就会对不上（一帧闪现错误跨页）
-      if (busyRef.current || dragRef.current) return
-      const toIndex = direction === 'next' ? spreadIndex + 1 : spreadIndex - 1
-      if (toIndex < 0 || toIndex >= spreadCount) return
-
-      if (reducedMotion) {
-        onCommit(toIndex)
-        return
-      }
-
-      busyRef.current = true
-      stopRaf()
-      const start = performance.now()
-      setFlip({ direction, progress: 0, fromIndex: spreadIndex, toIndex, phase: 'flipping' })
-
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / FLIP_DURATION)
-        setFlip((current) => (current ? { ...current, progress: easeSettle(t) } : current))
-        if (t < 1) {
-          rafRef.current = requestAnimationFrame(step)
-        } else {
-          settleThenCommit()
+function useNearbyPhotos(pages: Page[], spreads: PageSpread[], index: number) {
+  const assets = usePhotoStore(s => s.byId)
+  useEffect(() => {
+    let active = true
+    const ids = new Set<string>()
+    for (const n of [index, index + 1, index - 1]) {
+      for (const p of spreads[n] ?? []) {
+        if (p === null) continue
+        for (const element of pages[p].elements) {
+          if (element.kind === 'photo') ids.add(element.data.photoId)
         }
       }
-      rafRef.current = requestAnimationFrame(step)
-    },
-    [onCommit, reducedMotion, settleThenCommit, spreadCount, spreadIndex, stopRaf],
-  )
-
-  /** 拖拽松手后继续翻完（从当前进度接着走，不重新开始） */
-  const finish = useCallback(
-    (direction: 'next' | 'prev', fromProgress: number) => {
-      // 拖拽期间禁止其它入口改动 spreadIndex / flip.direction，
-      // 所以这里用 drag 的方向推导目标即可（与 flip.toIndex 一致）
-      const toIndex = direction === 'next' ? spreadIndex + 1 : spreadIndex - 1
-      if (toIndex < 0 || toIndex >= spreadCount) return
-      const startProgress = Math.max(0, Math.min(1, fromProgress))
-      const start = performance.now()
-      const remaining = Math.max(160, FLIP_DURATION * (1 - startProgress) * 0.9)
-
-      busyRef.current = true
-      stopRaf()
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / remaining)
-        const p = startProgress + (1 - startProgress) * easeOutCubic(t)
-        setFlip((current) => (current ? { ...current, progress: p } : current))
-        if (t < 1) {
-          rafRef.current = requestAnimationFrame(step)
-        } else {
-          settleThenCommit()
-        }
-      }
-      rafRef.current = requestAnimationFrame(step)
-    },
-    [settleThenCommit, spreadCount, spreadIndex, stopRaf],
-  )
-
-  /** 拖拽不足，弹回原位 */
-  const cancel = useCallback(
-    (fromProgress: number) => {
-      const startProgress = Math.max(0, Math.min(1, fromProgress))
-      const start = performance.now()
-      const duration = Math.max(180, 320 * startProgress)
-
-      busyRef.current = true
-      stopRaf()
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / duration)
-        const p = startProgress * (1 - easeReturn(t))
-        setFlip((current) => (current ? { ...current, progress: p } : current))
-        if (t < 1) {
-          rafRef.current = requestAnimationFrame(step)
-        } else {
-          // 同样先落到正好 0° 再卸下纸叶，避免最后不足 1° 的偏差被看到
-          settleThenClear()
-        }
-      }
-      rafRef.current = requestAnimationFrame(step)
-    },
-    [settleThenClear, stopRaf],
-  )
-
-  /* ------------------------------------------------ 拖拽 */
-
-  const canDrag = useCallback(
-    (direction: 'next' | 'prev') => {
-      if (busyRef.current || reducedMotion) return false
-      const toIndex = direction === 'next' ? spreadIndex + 1 : spreadIndex - 1
-      return toIndex >= 0 && toIndex < spreadCount
-    },
-    [reducedMotion, spreadCount, spreadIndex],
-  )
-
-  const beginDrag = useCallback(
-    (direction: 'next' | 'prev') => {
-      if (!canDrag(direction)) return false
-      const toIndex = direction === 'next' ? spreadIndex + 1 : spreadIndex - 1
-      dragRef.current = { direction, progress: 0 }
-      setDragging(true)
-      setFlip({ direction, progress: 0, fromIndex: spreadIndex, toIndex, phase: 'flipping' })
-      return true
-    },
-    [canDrag, spreadIndex],
-  )
-
-  const updateDrag = useCallback(
-    (progress: number) => {
-      const drag = dragRef.current
-      if (!drag) return
-      const clamped = Math.max(0, Math.min(1, progress))
-      dragRef.current = { ...drag, progress: clamped }
-      setFlip((current) => (current ? { ...current, progress: clamped } : current))
-    },
-    [],
-  )
-
-  const endDrag = useCallback(() => {
-    const drag = dragRef.current
-    dragRef.current = null
-    setDragging(false)
-    if (!drag) return
-    // 拖过 35% 就认为用户想翻过去
-    if (drag.progress > 0.35) finish(drag.direction, drag.progress)
-    else cancel(drag.progress)
-  }, [cancel, finish])
-
-  /** 拖拽定格：仅供开发期逐帧验收使用 */
-  const hold = useCallback(
-    (direction: 'next' | 'prev', progress: number) => {
-      const toIndex = direction === 'next' ? spreadIndex + 1 : spreadIndex - 1
-      if (toIndex < 0 || toIndex >= spreadCount) return
-      setFlip({
-        direction,
-        progress: Math.max(0, Math.min(1, progress)),
-        fromIndex: spreadIndex,
-        toIndex,
-        phase: 'flipping',
+    }
+    const buffer: HTMLImageElement[] = []
+    for (const id of ids) {
+      if (!assets[id]) continue
+      void resolveAssetUrl(assets[id]).then(url => {
+        if (!active || !url) return
+        const img = new Image()
+        img.decoding = 'async'
+        img.src = url
+        buffer.push(img)
+        void img.decode().catch(() => {})
       })
-    },
-    [spreadCount, spreadIndex],
-  )
-
-  useEffect(() => stopRaf, [stopRaf])
-
-  return { flip, animate, beginDrag, updateDrag, endDrag, dragging, busyRef, hold }
+    }
+    return () => { active = false; buffer.length = 0 }
+  }, [assets, pages, spreads, index])
 }
-
-/* ------------------------------------------------------------------ *
- * Reader
- * ------------------------------------------------------------------ */
 
 export function Reader({
-  album,
-  initialIndex = 0,
-  onIndexChange,
-  navigationRequest,
-  onMoveTextElement,
-  onResizePhotoElement,
-  onEditTextElement,
-  onDeleteElement,
-  onPickPage,
-  onSpreadChange,
+  album, initialIndex = 0, onIndexChange, paused = false, navigationRequest,
+  onMoveTextElement, onResizePhotoElement, onEditTextElement,
+  onDeleteElement, onPickPage, onSpreadChange,
 }: ReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const { openingPhase } = useBookOpening()
-  const showCoverInside = openingPhase === null || openingPhase === 'pages' || openingPhase === 'handoff'
-  const spreads = useMemo(
-    () => album.pageLayout === 'duplex' ? buildDuplexSpreads(album.pages) : buildLegacySpreads(album.pages),
-    [album.pageLayout, album.pages],
-  )
-  const reducedMotion = usePrefersReducedMotion()
-
-  /** 定位初始跨页：包含 initialIndex 的那一屏 */
-  const startSpread = useMemo(() => {
-    const found = spreads.findIndex(([, right]) => right === initialIndex)
-    if (found >= 0) return found
-    const foundLeft = spreads.findIndex(([left]) => left === initialIndex)
-    return foundLeft >= 0 ? foundLeft : 0
-  }, [spreads, initialIndex])
-
-  const [spreadIndex, setSpreadIndex] = useState(startSpread)
+  const frame = useRef<HTMLDivElement>(null)
+  const { opening } = useBookOpening()
+  const single = useMedia('(max-width: 700px)')
+  const reducedMotion = useMedia('(prefers-reduced-motion: reduce)')
+  const spreads = useMemo<PageSpread[]>(() => {
+    if (single) return album.pages.map((_, i) => [i, null])
+    return album.pageLayout === 'duplex' ? buildDuplexSpreads(album.pages) : buildLegacySpreads(album.pages)
+  }, [single, album.pages, album.pageLayout])
+  const [pageIndex, setPageIndex] = useState(initialIndex)
+  const spreadIndex = Math.max(0, spreads.findIndex(pair => pair.includes(pageIndex)))
   const [zoomed, setZoomed] = useState(false)
-  const [showUi, setShowUi] = useState(true)
-
-  const { flip, animate, beginDrag, updateDrag, endDrag, dragging, busyRef, hold } = useFlipDriver({
-    spreadCount: spreads.length,
-    spreadIndex,
-    reducedMotion,
-    onCommit: (next) => {
-      setSpreadIndex(next)
-      const target = spreads[next]
-      const pageIndex = target[1] ?? target[0]
-      if (pageIndex !== null) onIndexChange?.(pageIndex)
-    },
-  })
-
+  const [scale, setScale] = useState(.6)
+  const size = album.pageSize
+  const commit = useCallback((index: number) => {
+    const pair = spreads[index]
+    if (!pair) return
+    const page = pair[1] ?? pair[0] ?? 0
+    setPageIndex(page)
+    onIndexChange?.(page)
+  }, [onIndexChange, spreads])
+  const { flip, animate, beginDrag, updateDrag, endDrag, busyRef, hold, clear } =
+    useFlipDriver(rootRef, spreadIndex, spreads.length, reducedMotion, commit)
+  const blocked = opening || paused || zoomed
+  // 印章在封面落稳后盖下。翻回同一页时保留原本的静态排版。
+  const wasOpening = useRef(false)
+  useLayoutEffect(() => {
+    const landed = wasOpening.current && !opening
+    wasOpening.current = opening
+    if (!landed || reducedMotion) return
+    const marks = rootRef.current?.querySelectorAll<HTMLElement>('[data-paper-kind="stamp"] > *')
+    marks?.forEach(mark => mark.animate?.([
+      { opacity: 0, scale: '1.46', rotate: '-12deg', filter: 'blur(6px)' },
+      { opacity: 1, scale: '.94', rotate: '1deg', filter: 'blur(0)', offset: .53 },
+      { opacity: .9, scale: '1.035', rotate: '0deg', offset: .77 },
+      { opacity: 1, scale: '1', rotate: '0deg' },
+    ], { duration: 360, easing: 'ease-out' }))
+  }, [opening, reducedMotion])
+  useNearbyPhotos(album.pages, spreads, spreadIndex)
+  useLayoutEffect(() => {
+    const view = frame.current!
+    const measure = () => setScale(readerScale(view.clientWidth, view.clientHeight, size, single))
+    const observer = new ResizeObserver(measure)
+    measure()
+    observer.observe(view)
+    return () => observer.disconnect()
+  }, [size.width, size.height, single])
+  useLayoutEffect(() => { clear() }, [single, clear])
   const previousNavigationToken = useRef(navigationRequest?.token)
   useEffect(() => {
     if (!navigationRequest || previousNavigationToken.current === navigationRequest.token) return
     previousNavigationToken.current = navigationRequest.token
-    const pageIndex = album.pages.findIndex((page) => page.id === navigationRequest.pageId)
-    if (pageIndex === -1) return
-    const targetSpread = spreads.findIndex(([left, right]) => left === pageIndex || right === pageIndex)
-    if (targetSpread === -1) return
-    if (navigationRequest.turn && targetSpread === spreadIndex + 1) animate('next')
-    else {
-      setSpreadIndex(targetSpread)
-      const target = spreads[targetSpread]
-      onIndexChange?.(target[1] ?? target[0] ?? pageIndex)
-    }
-  }, [album.pages, animate, navigationRequest, onIndexChange, spreadIndex, spreads])
+    setZoomed(false)
+    const p = album.pages.findIndex(page => page.id === navigationRequest.pageId)
+    const target = spreads.findIndex(pair => pair.includes(p))
+    if (p < 0 || target < 0) return
+    if (navigationRequest.turn && target === spreadIndex + 1 && !busyRef.current) animate('next')
+    else { clear(); setPageIndex(p); onIndexChange?.(p) }
+  }, [album.pages, animate, navigationRequest, onIndexChange, spreadIndex, spreads, busyRef, clear])
 
   const total = spreads.length
   const spread = spreads[spreadIndex] ?? [null, null]
-  const spreadLeftId = spread[0] === null ? null : album.pages[spread[0]]?.id ?? null
-  const spreadRightId = spread[1] === null ? null : album.pages[spread[1]]?.id ?? null
-  useEffect(() => {
-    onSpreadChange?.([spreadLeftId, spreadRightId])
-  }, [onSpreadChange, spreadLeftId, spreadRightId])
-
-  /** 点选目标页：按点击位置判断落在左纸还是右纸 */
-  const pickPageAt = useCallback(
-    (clientX: number, clientY: number) => {
-      if (!onPickPage) return
-      // 用文字层里两张纸的真实屏幕矩形判断（不是把容器对半分：左右翻页热区、
-      // 封面板都不算「一页」）
-      const nodes = rootRef.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? []
-      for (const node of Array.from(nodes)) {
-        const box = node.getBoundingClientRect()
-        if (clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom) {
-          if (node.dataset.readerPage) onPickPage(node.dataset.readerPage)
-          return
-        }
-      }
-    },
-    [onPickPage],
-  )
-  const currentPageNumber = (spread[1] ?? spread[0] ?? 0) + 1
-  const displayedPageNumber = spread[0] !== null && spread[1] !== null
-    ? `${spread[0] + 1}–${spread[1] + 1}`
-    : String(currentPageNumber)
-  const pageNumberTotal = album.pages.length
-  const flipping = flip !== null
-
-  /**
-   * 纸板的正反面各会渲染一份页面内容，因此**必须**在翻页开始之前
-   * 把照片地址全部解析完。这里在阅读器挂载时就预解析整本的地址。
-   */
-  /**
-   * 纸板的正反面各会渲染一份页面内容，因此**必须**在翻页开始之前
-   * 把照片地址全部解析完。这里在阅读器挂载时就预解析整本的地址。
-   *
-   * 注意 `byId` 要通过**订阅**拿到（而不是 getState() 快照）：
-   * 冷启动时素材库还在从 IndexedDB 读元数据，快照会一直停在空对象，
-   * 于是 albumAssets 恒为空、预解析形同虚设，上传的照片仍会先画灰底。
-   */
-  const photoById = usePhotoStore((state) => state.byId)
-  const albumAssets = useMemo<PhotoAsset[]>(
-    () => album.photoIds.map((id) => photoById[id]).filter((a): a is PhotoAsset => Boolean(a)),
-    [album.photoIds, photoById],
-  )
-  const photosReady = usePhotosReady(albumAssets)
-
-  /** 整本书的宽度，用于把拖拽距离换算成翻页进度 */
-  const spreadWidthRef = useRef(album.pageSize.width * 2 + BOOK_GAP)
-  spreadWidthRef.current = album.pageSize.width * 2 + BOOK_GAP
-
-  /* ---------------------------------------------------------- 键盘 / 手势 */
+  const getPage = (index: number | null) => index === null ? null : album.pages[index] ?? null
+  const left = getPage(spread[0])
+  const right = getPage(spread[1])
+  useLayoutEffect(() => {
+    onSpreadChange?.([left?.id ?? null, right?.id ?? null])
+  }, [onSpreadChange, left?.id, right?.id])
+  const displayed = spread[0] !== null && spread[1] !== null
+    ? (spread[0] + 1) + ' – ' + (spread[1] + 1) : String((spread[0] ?? spread[1] ?? 0) + 1)
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // 长按会连发 repeat，翻页是 900ms 的动画，重复触发没有意义
-      if (event.repeat) return
-      if (isTypingTarget(event.target)) return
-      if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') {
-        event.preventDefault()
-        animate('next')
-      }
-      if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-        event.preventDefault()
-        animate('prev')
-      }
+    const key = (event: KeyboardEvent) => {
+      if (event.repeat || isTypingTarget(event.target)) return
       if (event.key === 'Escape') setZoomed(false)
+      if (blocked || (event.key === ' ' && event.target instanceof HTMLButtonElement)) return
+      const dir = ['ArrowRight',' ','PageDown'].includes(event.key) ? 'next'
+        : ['ArrowLeft','PageUp'].includes(event.key) ? 'prev' : null
+      if (dir) { event.preventDefault(); animate(dir) }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [animate])
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [animate, blocked])
 
   const wheelLock = useRef(0)
-  const onWheel = useCallback(
-    (event: React.WheelEvent) => {
-      if (Math.abs(event.deltaY) < 12) return
-      const now = performance.now()
-      if (now - wheelLock.current < 520) return
-      // 动画期间直接返回、**不占用节流锁**：否则这次滚动既被丢弃、
-      // 又把锁推到下一段 520ms，用户会觉得「滚了一下没反应」
-      if (busyRef.current) return
-      wheelLock.current = now
-      animate(event.deltaY > 0 ? 'next' : 'prev')
-    },
-    [animate, busyRef],
-  )
+  const gesture = useRef<{
+    pointer: number; x: number; y: number; lastX: number; time: number; width: number
+    direction: number; speed: number; pageId?: string
+  } | null>(null)
 
-  /* ------------------------------------------------ UI 自动隐藏 */
+  function startTurn(e: React.PointerEvent<HTMLDivElement>) {
+    if (blocked || busyRef.current || !e.isPrimary || e.button !== 0) return
+    if ((e.target as Element).closest('button,[data-text-move]')) return
+    const p = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-reader-page]')).find(node => {
+      const box = node.getBoundingClientRect()
+      return e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+    })
+    gesture.current = { pointer:e.pointerId, x:e.clientX, y:e.clientY, time:e.timeStamp,
+      lastX:e.clientX, direction:0, width:size.width * scale, speed:0, pageId:p?.dataset.readerPage }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
 
-  /** 闲置定时器：鼠标移动会重置它，闲置 2.6 秒后收起顶栏与底部进度 */
-  const uiTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    if (!showUi) return
-    if (uiTimer.current) clearTimeout(uiTimer.current)
-    uiTimer.current = setTimeout(() => setShowUi(false), 2600)
-    return () => {
-      if (uiTimer.current) clearTimeout(uiTimer.current)
-      uiTimer.current = null
-    }
-  }, [showUi])
-
-  const dragStart = useRef<{ x: number; y: number; t: number; active: boolean } | null>(null)
-  /** 拖着纸叶的那个指针 id，用于 setPointerCapture */
-  const dragPointerId = useRef<number | null>(null)
-
-  /**
-   * 指针三件套挂在 **window** 上，而不是 Reader 根节点。
-   *
-   * 拖动时指针很容易滑出书页、甚至落在阅读页右上角的浮动工具栏上；
-   * 如果只监听根节点，pointerup 不会派发到 Reader，于是
-   * `endDrag` 永不执行 —— 纸叶会卡在中间进度，左右翻页按钮也一直禁用。
-   */
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      // 只响应主键：右键 / 中键不该翻页
-      if (event.button !== 0) return
-      if (event.target instanceof Element && event.target.closest('[data-text-move]')) return
-      // 只有在书本区域里按下才可能是翻页手势；阅读页上方的工具栏、弹窗、
-      // Toast 都不在 Reader 里，在输入框里拖选文字不应该带动纸叶
-      if (!(event.target instanceof Node) || !rootRef.current?.contains(event.target)) return
-      if (isTypingTarget(event.target)) return
-      dragStart.current = { x: event.clientX, y: event.clientY, t: performance.now(), active: false }
-    }
-
-    const onPointerMove = (event: PointerEvent) => {
-      const start = dragStart.current
-      if (!start) return
-      const dx = event.clientX - start.x
-      const dy = event.clientY - start.y
-
-      if (!start.active) {
-        if (Math.abs(dx) < 10) return
-        if (Math.abs(dy) > Math.abs(dx)) {
-          dragStart.current = null
-          return
-        }
-        // reduced-motion 下不播放 3D 滑动（前庭不适），但**不能什么都不做**：
-        // 之前 beginDrag 直接返回 false 并清空 dragStart，连下面的
-        // 「快速划动」兜底也一起失效，触屏用户在减弱动效时完全翻不了页。
-        if (reducedMotion) {
-          dragStart.current = null
-          animate(dx < 0 ? 'next' : 'prev')
-          return
-        }
-        if (!beginDrag(dx < 0 ? 'next' : 'prev')) {
-          dragStart.current = null
-          return
-        }
-        start.active = true
-        dragPointerId.current = event.pointerId
-      }
-
-      const travel = spreadWidthRef.current || 800
-      updateDrag(Math.abs(dx) / travel / 0.55)
-    }
-
-    const onPointerUp = (event: PointerEvent) => {
-      /**
-       * 非主键的释放（右键 / 中键）绝不能参与翻页判定。
-       *
-       * pointerdown 已经只认左键，但如果左键 down 的 up 被吞掉
-       * （落在原生菜单上、被弹窗打断等），dragStart 会残留下来；
-       * 此时不加守卫的话，右键释放会被当成一次「左键抬起」去算
-       * 快速划翻 / 点选页 —— 位置离残留起点远、间隔又短，正好触发翻页。
-       * 所以这里只清理残留状态，不做任何翻页动作。
-       */
-      if (event.type !== 'pointercancel' && event.button !== 0) {
-        dragStart.current = null
-        dragPointerId.current = null
+  function moveTurn(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gesture.current
+    if (!g || g.pointer !== e.pointerId) return
+    const dx = g.x - e.clientX
+    if (!g.direction) {
+      if (Math.abs(dx) < 7) return
+      const dir = dx > 0 ? 'next' : 'prev'
+      if (Math.abs(e.clientY - g.y) > Math.abs(dx)) { gesture.current = null; return }
+      if (reducedMotion) {
+        if (Math.abs(dx) > 36) { animate(dir); gesture.current = null }
         return
       }
-      const start = dragStart.current
-      dragStart.current = null
-      dragPointerId.current = null
-      if (!start) return
-      if (start.active) {
-        endDrag()
-        return
-      }
-      const dx = event.clientX - start.x
-      const dt = performance.now() - start.t
-      if (dt < 700 && Math.abs(dx) > 60) {
-        animate(dx < 0 ? 'next' : 'prev')
-        return
-      }
-      // 纯粹的点击（没拖动、没划翻）：把这一页设为新内容的目标页
-      if (dt < 600 && Math.abs(dx) < 6) pickPageAt(event.clientX, event.clientY)
+      if (!beginDrag(dir)) { gesture.current = null; return }
+      g.direction = Math.sign(dx)
     }
+    const dt = e.timeStamp - g.time
+    if (dt > 0 && e.clientX !== g.lastX) {
+      g.speed = (g.lastX - e.clientX) * g.direction / dt
+      g.time = e.timeStamp
+      g.lastX = e.clientX
+    }
+    updateDrag(dx * g.direction / g.width)
+  }
 
-    window.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerUp)
-    window.addEventListener('pointercancel', onPointerUp)
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', onPointerUp)
-      window.removeEventListener('pointercancel', onPointerUp)
+  function finishTurn(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gesture.current
+    if (!g || g.pointer !== e.pointerId) return
+    const cancelled = e.type !== 'pointerup'
+    if (!cancelled) moveTurn(e)
+    gesture.current = null
+    if (g.direction) endDrag(e.timeStamp - g.time > 85 ? 0 : g.speed, cancelled)
+    else if (!cancelled && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 7) {
+      if (g.pageId && onMoveTextElement) onPickPage?.(g.pageId)
+      else if (!onMoveTextElement) animate(e.clientX > e.currentTarget.getBoundingClientRect().left + e.currentTarget.clientWidth / 2 ? 'next' : 'prev')
     }
-  }, [animate, beginDrag, endDrag, pickPageAt, reducedMotion, updateDrag])
+  }
 
   /* ---------------------------------------------------------- 拖拽定格（开发期） */
 
@@ -692,313 +296,68 @@ export function Reader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /* ---------------------------------------------------------- 渲染 */
-
-  const goToSpread = useCallback(
-    (index: number) => {
-      // 动画中、或正拖着纸叶时都不允许跳页：拖拽期 busyRef 还是 false，
-      // 若不额外判断 dragging，改 spreadIndex 会让松手后的落点与
-      // flip.toIndex 不一致
-      if (busyRef.current || dragging || index === spreadIndex) return
-      setSpreadIndex(index)
-      const target = spreads[index]
-      const pageIndex = target[1] ?? target[0]
-      if (pageIndex !== null) onIndexChange?.(pageIndex)
-    },
-    [busyRef, dragging, onIndexChange, spreadIndex, spreads],
-  )
-
-  const getPage = useCallback(
-    (index: number | null) => (index === null ? null : album.pages[index] ?? null),
-    [album.pages],
-  )
-
-  /**
-   * 翻页时纸叶的正反面，以及静止层两侧各显示什么。
-   *
-   * 规则只有一条，但它决定了整段动画里「哪一页在变、哪一页绝不能变」：
-   *
-   *  - **被纸叶抬走的那一侧**：纸叶一起身就把它盖住，所以起点就可以换成
-   *    目标页（纸叶抬走后露出来的本来就是它，物理上也对）。
-   *  - **被纸叶落下的那一侧**：它全程露在外面，正是用户正在阅读的那一页，
-   *    必须**一个像素都不变**；要等纸叶落平的那一帧，才与落平帧一起整体
-   *    切到目标跨页。
-   *
-   * 向后翻（右页翻到左边）：左槽保持当前左页，右槽换成目标右页
-   * 向前翻（左页翻到右边）：右槽保持当前右页，左槽换成目标左页
-   *
-   * 而 progress = 1 的落平帧不走静止层这套逻辑，直接渲染 landedLeft /
-   * landedRight —— 原因见 BookSpread 里 landed 的说明。
-   */
-  const flipVisual = useMemo<FlipVisual | null>(() => {
-    if (!flip) return null
-    const from = spreads[flip.fromIndex] ?? [null, null]
-    const to = spreads[flip.toIndex] ?? [null, null]
-    const isNext = flip.direction === 'next'
-
-    return {
-      direction: flip.direction,
-      progress: flip.progress,
-      // 纸叶正面 = 正在被翻走的那一页
-      leafFront: getPage(isNext ? from[1] : from[0]),
-      // 纸叶背面 = 翻过来之后朝上的那一面
-      leafBack: getPage(isNext ? to[0] : to[1]),
-      // 静止层（纸叶下面）两侧各显示什么 —— 这是「翻页途中页面不能变」的关键：
-      //
-      //   向后翻（next，右页翻到左边）：
-      //     左槽 = from[0]，翻页过程**全程不变**（这是你正在读的页）。
-      //            它要到纸叶落地卸下的那一帧，才由 commit 换成 to[0]，
-      //            而此时纸叶背面恰好盖在它上面，交接不可见。
-      //     右槽 = to[1]，在翻页起点（纸叶还没抬起）就已换成新右页，
-      //            因为纸叶抬走后露出来的就是它。
-      //
-      //   向前翻（prev，左页翻到右边）：对称处理。
-      //
-      // 一句话：**被纸叶抬走的那一侧，起点就被纸叶盖住，可以换成新页；
-      // 被纸叶落下的那一侧，必须全程保持旧页，落地那帧才换。**
-      underLeft: getPage(isNext ? from[0] : to[0]),
-      underRight: getPage(isNext ? to[1] : from[1]),
-      /**
-       * 落平帧（progress = 1）直接按目标跨页渲染，不再让纸叶背面去凑。
-       * 这样落平帧与 commit 之后的静止帧是同一棵 DOM，交接不会有任何位移。
-       */
-      landedLeft: getPage(to[0]),
-      landedRight: getPage(to[1]),
-    }
-  }, [flip, spreads, getPage])
-
+  const from = spreads[flip?.fromIndex ?? spreadIndex] ?? spread
+  const to = spreads[flip?.toIndex ?? spreadIndex] ?? spread
+  const forward = flip?.direction === 'next'
+  const visual: FlipVisual | null = flip ? {
+    ...flip,
+    leafFront: getPage(forward ? from[1] : from[0]),
+    leafBack: getPage(forward ? to[0] : to[1]),
+    underLeft: getPage(forward ? from[0] : to[0]),
+    underRight: getPage(forward ? to[1] : from[1]),
+    landedLeft: getPage(to[0]), landedRight: getPage(to[1]),
+  } : null
+  const settled = flip?.progress === 1
+  const base = !flip ? left : getPage((settled || forward ? to : from)[0])
+  const sheet = !flip || settled ? null : getPage((forward ? from : to)[0])
+  const ratio = zoomed ? scale * 1.75 : scale
+  const width = single ? size.width : size.width * 2 + BOOK_GAP
   return (
-    <div
-      ref={rootRef}
-      className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden"
-      style={{ touchAction: 'pan-y', cursor: dragging ? 'grabbing' : 'default' }}
-      onWheel={onWheel}
-      onMouseMove={() => {
-        setShowUi(true)
-        if (uiTimer.current) clearTimeout(uiTimer.current)
-        uiTimer.current = setTimeout(() => setShowUi(false), 2600)
-      }}
-    >
-      {/* 顶部信息。
-          左边的留白由外层通过 --reader-top-inset 传入：预览页在那里放了
-          「返回书架 / 继续编辑」两个浮动按钮，不避让的话会把书名压住。 */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between p-5 pl-[var(--reader-top-inset,1.25rem)] transition-opacity duration-500 ${
-          showUi ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        <div className="pointer-events-auto">
-          <div className="font-serif text-lg text-ink-100">{album.title}</div>
-          <div className="mt-0.5 text-[11px] text-ink-500">
-            {album.startDate ? album.startDate.replace(/-/g, '.') : ''}
-            {album.endDate && album.endDate !== album.startDate
-              ? ` — ${album.endDate.replace(/-/g, '.')}`
-              : ''}
-            {album.location?.name ? ` · ${album.location.name}` : ''}
+    <div className="reading" ref={rootRef} onWheel={event => {
+      if (blocked || busyRef.current || event.ctrlKey) return
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+      const time = event.timeStamp
+      if (Math.abs(delta) < (event.deltaMode ? 1 : 12) || time < wheelLock.current) return
+      wheelLock.current = time + 750
+      animate(delta > 0 ? 'next' : 'prev')
+    }}>
+      <div className={zoomed ? 'book-view zoomed' : 'book-view'} ref={frame}
+        onPointerDown={startTurn} onPointerMove={moveTurn}
+        onPointerUp={finishTurn} onPointerCancel={finishTurn} onLostPointerCapture={finishTurn}>
+        <div data-book-frame="" data-single={single} className="book-shadow"
+          style={{ width: width * ratio, height: size.height * ratio, '--cloth': clothColor(album) } as CSSProperties}>
+          <div className="absolute left-0 top-0 origin-top-left" style={{ width, height: size.height, transform: 'scale(' + ratio + ')' }}>
+            {single ? (
+              <div className="single-sheet" data-progress={flip?.progress ?? 0}>
+                {base && <BookPage page={base} size={size} side="single" thickness={0} />}
+                {sheet && <>
+                  <div data-shadow="right" />
+                  <div data-turn="">
+                    <BookPage page={sheet} size={size} side="single" thickness={0} />
+                    <div className="gloss-mask"><div data-gloss="" /></div>
+                  </div>
+                </>}
+              </div>
+            ) : (
+              <BookSpread size={size} left={left} right={right} flip={visual}
+                emptySlot={side => <BookCoverInside end={side === 'right'} album={album} width={size.width} height={size.height} />} />
+            )}
+            {onMoveTextElement && !flip && !blocked && (
+              <TextMoveOverlays pages={[left, right]} pageWidth={size.width} pageHeight={size.height}
+                interactive scale={ratio} onMove={onMoveTextElement} onEdit={onEditTextElement}
+                onResizePhoto={onResizePhotoElement} onDelete={onDeleteElement} />
+            )}
           </div>
         </div>
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <button
-            className="tool-btn h-8 w-8"
-            onClick={() => setZoomed((value) => !value)}
-            title={zoomed ? '退出放大' : '原尺寸查看'}
-          >
-            {zoomed ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </button>
-        </div>
       </div>
-
-      {/* 书本 */}
-      <BookViewport
-        album={album}
-        left={getPage(spread[0])}
-        right={getPage(spread[1])}
-        flip={flipVisual}
-        zoomed={zoomed}
-        photosReady={photosReady}
-        showCoverInside={showCoverInside}
-        onMoveTextElement={onMoveTextElement}
-        onResizePhotoElement={onResizePhotoElement}
-        onEditTextElement={onEditTextElement}
-        onDeleteElement={onDeleteElement}
-      />
-
-      {/* 左右翻页热区 */}
-      {!zoomed && (
-        <>
-          <button
-            className="group absolute left-0 top-0 z-20 flex h-full w-[14%] items-center justify-start pl-4 disabled:cursor-default"
-            onClick={() => animate('prev')}
-            disabled={spreadIndex === 0 || flipping}
-            title="上一页 (←)"
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink-800/60 text-ink-300 opacity-0 backdrop-blur transition-all duration-300 group-hover:opacity-100 group-disabled:opacity-0">
-              <ChevronLeft className="h-5 w-5" />
-            </span>
-          </button>
-          <button
-            className="group absolute right-0 top-0 z-20 flex h-full w-[14%] items-center justify-end pr-4 disabled:cursor-default"
-            onClick={() => animate('next')}
-            disabled={spreadIndex >= total - 1 || flipping}
-            title="下一页 (→)"
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink-800/60 text-ink-300 opacity-0 backdrop-blur transition-all duration-300 group-hover:opacity-100 group-disabled:opacity-0">
-              <ChevronRight className="h-5 w-5" />
-            </span>
-          </button>
-        </>
-      )}
-
-      {/* 底部进度 */}
-      <div
-        className={`absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2.5 pb-5 transition-opacity duration-500 ${
-          showUi ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] tabular-nums text-ink-400">
-            {displayedPageNumber} / {pageNumberTotal}
-          </span>
-          <div className="flex h-1.5 items-center gap-1">
-            {spreads.map((_, index) => (
-              <button
-                key={index}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  index === spreadIndex ? 'w-5 bg-clay-500' : 'w-1.5 bg-ink-600 hover:bg-ink-500'
-                }`}
-                onClick={() => goToSpread(index)}
-                title={`第 ${index + 1} 屏`}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="text-[10px] text-ink-600">
-          点击左右区域翻页 · ← → 键 · 也可以按住拖动
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ *
- * 书本视口
- * ------------------------------------------------------------------ */
-
-/**
- * 计算缩放比例，让跨页（两页 + 书脊）始终完整落在视口内。
- * 用 ResizeObserver 而不是 window resize，才能适配侧栏收放等内部变化。
- */
-function useFitScale(size: { width: number; height: number }, padding: number) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.6)
-
-  useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    const measure = () => {
-      const box = node.getBoundingClientRect()
-      const availableW = box.width - padding * 2
-      const availableH = box.height - padding * 2
-      const neededW = size.width * 2 + BOOK_GAP
-      const neededH = size.height
-      setScale(Math.max(0.15, Math.min(availableW / neededW, availableH / neededH, 1.3)))
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [size.width, size.height, padding])
-
-  return { ref, scale }
-}
-
-function BookViewport({
-  album,
-  left,
-  right,
-  flip,
-  zoomed,
-  photosReady,
-  showCoverInside,
-  onMoveTextElement,
-  onResizePhotoElement,
-  onEditTextElement,
-  onDeleteElement,
-}: {
-  album: Album
-  left: Page | null
-  right: Page | null
-  flip: FlipVisual | null
-  zoomed: boolean
-  photosReady: boolean
-  showCoverInside: boolean
-  onMoveTextElement?: (elementId: string, x: number, y: number, pageId: string) => void
-  onResizePhotoElement?: (elementId: string, width: number, height: number, pageId: string) => void
-  onEditTextElement?: (elementId: string) => void
-  onDeleteElement?: (elementId: string) => void
-}) {
-  const { ref, scale: fitScale } = useFitScale(album.pageSize, 86)
-  const scale = zoomed ? 1 : fitScale
-  const size = album.pageSize
-  const spreadWidth = size.width * 2 + BOOK_GAP
-
-  return (
-    <div ref={ref} className="flex h-full w-full items-center justify-center">
-      <div
-        className="relative"
-        style={{
-          width: spreadWidth * scale,
-          height: size.height * scale,
-          transition: 'width 0.4s cubic-bezier(0.22,1,0.36,1), height 0.4s cubic-bezier(0.22,1,0.36,1)',
-        }}
-      >
-        {/* 书影：与 3D 舞台分离，避免 filter 把纸板的厚度拍平 */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            filter: 'drop-shadow(0 48px 84px rgba(0,0,0,0.75)) drop-shadow(0 12px 30px rgba(0,0,0,0.5))',
-          }}
-        />
-
-        <div
-          className="absolute left-1/2 top-0"
-          style={{
-            width: spreadWidth,
-            height: size.height,
-            transformStyle: 'preserve-3d',
-            transform: `translateX(-50%) scale(${scale})`,
-            transformOrigin: 'top center',
-          }}
-        >
-          {photosReady ? (
-            <BookSpread
-              size={size}
-              left={left}
-              right={right}
-              flip={flip}
-              /* 首屏左页是内封，尺寸直接取页面尺寸，严格与右页对齐。 */
-              emptySlot={(side) => side === 'left' && showCoverInside
-                ? <BookCoverInside album={album} width={size.width} height={size.height} />
-                : null}
-            />
-          ) : (
-            <BookSpreadSkeleton size={size} />
-          )}
-          {onMoveTextElement && (
-            <TextMoveOverlays
-              pages={[left, right]}
-              pageWidth={size.width}
-              pageHeight={size.height}
-              scale={scale}
-              interactive={!flip}
-              onMove={onMoveTextElement}
-              onResizePhoto={onResizePhotoElement}
-              onEdit={onEditTextElement}
-              onDelete={onDeleteElement}
-            />
-          )}
-        </div>
-
+      <div className="reader-pager">
+        <button className="circle-action" aria-label="上一页" disabled={!!flip || blocked || spreadIndex <= 0}
+          onClick={() => animate('prev')}><ChevronLeft size={19} /></button>
+        <span aria-live="polite">{displayed} <small>/ {album.pages.length}</small></span>
+        <button className="circle-action" aria-label="下一页" disabled={!!flip || blocked || spreadIndex >= total - 1}
+          onClick={() => animate('next')}><ChevronRight size={19} /></button>
+        <button className="circle-action reader-zoom" disabled={!!flip || opening || paused} aria-label={zoomed ? '还原大小' : '放大阅读'}
+          onClick={() => setZoomed(v => !v)}>{zoomed ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
       </div>
     </div>
   )
@@ -1021,7 +380,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(Math
  *  - 拖动中按**指针落在哪张纸**来决定画在哪一页，并把元素夹在纸面之内；
  *  - 松手时如果换了页，把元素真正搬到那一页（坐标已经是那一页的本地坐标）；
  *  - 拖动过程中不改数据 —— 一改，页面数组变化会让正在拖的 DOM 被卸载重建，
- *    拖动就断了。拖动中的预览由这一层自己画（一个跟手的虚线框）。
+ *    拖动就断了。拖动中的预览由这一层自己画（同步显示原内容）。
  */
 function TextMoveOverlays({
   pages,
@@ -1160,8 +519,12 @@ function TextMoveOverlays({
     const onPointerMove = (event: PointerEvent) => {
       const active = resizeRef.current
       if (!active) return
-      const width = Math.max(48, active.startWidth + (event.clientX - active.startClientX) / scale)
-      const height = Math.max(48, width * (active.startHeight / active.startWidth))
+      const element = pages[active.pageIndex]?.elements.find(item => item.id === active.id)
+      if (!element) return
+      const aspect = active.startHeight / active.startWidth
+      const max = Math.min(pageWidth - element.x, (pageHeight - element.y) / aspect)
+      const width = clamp(active.startWidth + (event.clientX - active.startClientX) / scale, 48, Math.max(48, max))
+      const height = width * aspect
       const next = { ...active, width, height }
       resizeRef.current = next
       setResize(next)
@@ -1184,7 +547,7 @@ function TextMoveOverlays({
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerUp)
     }
-  }, [onResizePhoto, pages, scale])
+  }, [onResizePhoto, pages, scale, pageWidth, pageHeight])
 
   // 点在文字层之外 → 取消选中
   useEffect(() => {
@@ -1217,6 +580,17 @@ function TextMoveOverlays({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onDelete, onEdit, selectedId])
 
+  const movingId = drag?.moved ? drag.id : resize?.id
+  const moving = movingId ? pages[drag?.fromIndex ?? resize?.pageIndex ?? 0]?.elements.find(e => e.id === movingId) : undefined
+  useLayoutEffect(() => {
+    if (!movingId || !interactive) return
+    const nodes = layerRef.current?.parentElement?.querySelectorAll<HTMLElement>('[data-paper-element]')
+    const original = Array.from(nodes ?? []).find(n => n.dataset.paperElement === movingId)
+    if (!original) return
+    original.style.visibility = 'hidden'
+    return () => { original.style.visibility = '' }
+  }, [interactive, movingId])
+
   if (!interactive) return null
 
   const inverse = 1 / Math.max(0.05, scale)
@@ -1224,6 +598,16 @@ function TextMoveOverlays({
 
   return (
     <div ref={layerRef} className="pointer-events-none absolute inset-0" style={{ zIndex: 60 }}>
+      {moving && (
+        <div className="absolute" style={{
+          left: (drag?.x ?? moving.x) + (drag?.toIndex ?? resize?.pageIndex ?? 0) * (pageWidth + BOOK_GAP),
+          top: drag?.y ?? moving.y, width: resize?.width ?? moving.width,
+          height: resize?.height ?? drag?.height ?? moving.height, opacity: moving.opacity,
+          transform: 'rotate(' + moving.rotation + 'deg)', filter: 'drop-shadow(0 9px 9px #36210730)',
+        }}>
+          <AlbumElementView element={moving} />
+        </div>
+      )}
       {pages.map((page, pageNumber) => (
         <div
           key={page?.id ?? `empty-${pageNumber}`}
@@ -1234,7 +618,7 @@ function TextMoveOverlays({
           className="absolute top-0"
           style={{ left: pageNumber === 0 ? 0 : pageWidth + BOOK_GAP, width: pageWidth, height: pageHeight }}
         >
-          {page?.elements.filter((element) => element.kind === 'text' || element.kind === 'art-text' || element.kind === 'photo').map((element) => {
+          {page?.elements.filter((element) => !element.locked && (element.kind === 'text' || element.kind === 'art-text' || element.kind === 'photo' || element.kind === 'sticker')).map((element) => {
             // 旧存档可能是在修复前写入的，height 仍只包含第一行。
             // 交互层在读取时按真实宽度补测，确保已有文字无需重新编辑也能被完整选中。
             const contentHeight = element.kind === 'text' || element.kind === 'art-text'
@@ -1295,16 +679,17 @@ function TextMoveOverlays({
                   }}
                 />
 
-                {selected && element.kind === 'photo' && !dragging && (
+                {selected && (element.kind === 'photo' || element.kind === 'sticker') && !dragging && (
                   <div
                     className="pointer-events-auto absolute rounded-sm border border-clay-500 bg-white shadow"
                     data-text-move=""
-                    title="拖动以缩放照片"
+                    title="拖动以缩放"
                     style={{
                       left: x + width,
                       top: y + height,
-                      width: 10 * inverse,
-                      height: 10 * inverse,
+                      width: 16 * inverse,
+                      height: 16 * inverse,
+                      touchAction: 'none',
                       transform: `translate(-50%, -50%) rotate(${-element.rotation}deg)`,
                       cursor: 'nwse-resize',
                     }}
@@ -1350,7 +735,7 @@ function TextMoveOverlays({
                     )}
                     {onDelete && (
                       <button
-                        className="rounded-full px-3 py-1 text-xs text-clay-300 transition-colors hover:bg-clay-500/20"
+                        className="rounded-full px-3 py-1 text-xs text-[#ffb297] transition-colors hover:bg-clay-500/20"
                         onClick={() => {
                           onDelete(element.id)
                           setSelectedId(null)
@@ -1392,24 +777,6 @@ function TextMoveOverlays({
             </>
           )}
         </div>
-      ))}
-    </div>
-  )
-}
-
-/** 照片地址就绪之前的占位：保持书本尺寸，避免布局跳动 */
-function BookSpreadSkeleton({ size }: { size: { width: number; height: number } }) {
-  return (
-    <div
-      className="flex items-center justify-center"
-      style={{ width: size.width * 2 + BOOK_GAP, height: size.height, gap: BOOK_GAP }}
-    >
-      {[0, 1].map((index) => (
-        <div
-          key={index}
-          className="h-full flex-1 animate-pulse rounded-[3px]"
-          style={{ backgroundColor: 'rgba(247,243,234,0.06)' }}
-        />
       ))}
     </div>
   )

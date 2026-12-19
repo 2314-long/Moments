@@ -1,26 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Images, ImagePlus, PencilLine, Plus, Share2, Sparkles, Type, X } from 'lucide-react'
+import { ArtStudio } from '@/components/materials/ArtStudio'
+import { StickerLibrary } from '@/components/materials/StickerLibrary'
+import { resizeArt, type ArtChoice } from '@/lib/artStyles'
+import { PhotoPicker } from '@/components/album/PhotoPicker'
+import { Daylight, useBookOpening } from '@/components/transition/BookOpeningTransition'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Check, Images, ImagePlus, PencilLine, Plus, Share2, Sparkles, Sticker, Type, X } from 'lucide-react'
 import { useLibraryStore } from '@/store/libraryStore'
-import { useEditorStore } from '@/store/editorStore'
+import { buildStickerElement, useEditorStore } from '@/store/editorStore'
 import { Reader } from '@/components/reader/Reader'
 import { PageThumb } from '@/components/editor/PageThumb'
 import { Toast, useToast } from '@/components/ui/Toast'
 import { PAPER_LIST } from '@/lib/designTokens'
 import { persistAlbum } from '@/persistence'
-import { uploadPhotos } from '@/services/uploadService'
-import type { AlbumElement, ArtTextTemplate, PhotoElement, PhotoStyle, TextElement, ArtTextElement } from '@/types/album'
+import { usePhotoStore } from '@/store/photoStore'
+import type { AlbumElement, PhotoElement, PhotoStyle, TextElement, ArtTextElement } from '@/types/album'
 import { TEXT_PRESETS } from '@/lib/designTokens'
 import { measuredTextHeight } from '@/lib/textLayout'
-
-const ART_TEXT_OPTIONS: Array<{ id: ArtTextTemplate; name: string; sample: string }> = [
-  { id: 'handwritten', name: '手写', sample: '写下这一刻' },
-  { id: 'travel', name: '旅行', sample: '抵达山海之间' },
-  { id: 'cinema', name: '电影', sample: 'THE MOMENT' },
-  { id: 'magazine', name: '杂志', sample: 'WEEKEND NOTES' },
-  { id: 'seal', name: '印章', sample: '纪念' },
-  { id: 'calligraphy', name: '书法', sample: '山川入梦' },
-]
 
 const PHOTO_STYLE_OPTIONS: Array<{ id: PhotoStyle; name: string }> = [
   { id: 'plain', name: '简约' },
@@ -44,6 +40,9 @@ const PHOTO_STYLE_OPTIONS: Array<{ id: PhotoStyle; name: string }> = [
 export function PreviewPage() {
   const { albumId = '', pageIndex } = useParams()
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const [craft, setCraft] = useState(state?.craft === true)
+  const { closeAlbum: closeBook, opening } = useBookOpening()
   const album = useLibraryStore((state) => state.albums.find((a) => a.id === albumId))
   const closeAlbum = useEditorStore((state) => state.closeAlbum)
   const { toast, show } = useToast()
@@ -55,7 +54,7 @@ export function PreviewPage() {
   const [paperPickerOpen, setPaperPickerOpen] = useState(false)
   const [textEditor, setTextEditor] = useState<'text' | 'art' | null>(null)
   const [textDraft, setTextDraft] = useState('')
-  const [artTemplate, setArtTemplate] = useState<ArtTextTemplate>('travel')
+  const [sticker, setSticker] = useState<string | null>(null)
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
   const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null)
   const [photoStyleDraft, setPhotoStyleDraft] = useState<PhotoStyle>('plain')
@@ -64,7 +63,18 @@ export function PreviewPage() {
   const [spreadPageIds, setSpreadPageIds] = useState<[string | null, string | null]>([null, null])
   /** 用户点选的「新内容放哪一页」；没点过或已翻走时为 null，退回默认 */
   const [pickedPageId, setPickedPageId] = useState<string | null>(null)
-  const photoInput = useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setPaperPickerOpen(false)
+      setEditingPhotoId(null)
+      setTextEditor(null)
+      setThumbsOpen(false)
+    }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [])
 
   const handleSpreadChange = useCallback((ids: [string | null, string | null]) => {
     setSpreadPageIds((prev) => (prev[0] === ids[0] && prev[1] === ids[1] ? prev : ids))
@@ -85,7 +95,7 @@ export function PreviewPage() {
   }
 
   const slug = album.share?.slug ?? album.id
-  const currentPage = album.pages[current] ?? album.pages[0]
+  const currentPage = album.pages.find(p => p.id === (spreadPageIds[1] ?? spreadPageIds[0])) ?? album.pages[current] ?? album.pages[0]
 
   /**
    * 新内容（文字 / 艺术字 / 照片）落到哪一页。
@@ -115,7 +125,7 @@ export function PreviewPage() {
   const withCurrentPage = async (change: (pageId: string) => void, page = targetPage) => {
     if (!page) return
     const editor = useEditorStore.getState()
-    editor.loadAlbum(album, page.id)
+    editor.loadAlbum(useLibraryStore.getState().albums.find(a => a.id === album.id) ?? album, page.id)
     change(page.id)
     const changed = useEditorStore.getState().album
     if (changed) await persistAlbum(changed)
@@ -154,15 +164,13 @@ export function PreviewPage() {
   const openTextEditor = (kind: 'text' | 'art') => {
     setTextEditor(kind)
     setEditingTextId(null)
-    setArtTemplate('travel')
-    setTextDraft(kind === 'text' ? TEXT_PRESETS.body.placeholder : ART_TEXT_OPTIONS[1].sample)
+    setTextDraft(kind === 'text' ? TEXT_PRESETS.body.placeholder : '')
   }
 
   const editExistingText = (element: TextElement | ArtTextElement) => {
     setTextEditor(element.kind === 'art-text' ? 'art' : 'text')
     setEditingTextId(element.id)
     setTextDraft(element.data.text)
-    if (element.kind === 'art-text') setArtTemplate(element.data.templateId)
   }
 
   /** 按 id 在整本书里找文字：跨页时它可能在左页，而 currentPage 指的是右页 */
@@ -181,6 +189,10 @@ export function PreviewPage() {
       return
     }
     for (const page of album.pages) {
+      if (page.elements.some(el => el.id === elementId && el.kind === 'sticker')) {
+        setSticker(elementId)
+        return
+      }
       const photo = page.elements.find((element): element is PhotoElement => element.id === elementId && element.kind === 'photo')
       if (!photo) continue
       setEditingPhotoId(photo.id)
@@ -227,7 +239,7 @@ export function PreviewPage() {
       await withCurrentPage(() => {
         useEditorStore.getState().removeElements([elementId])
       })
-      show('已删除文字', {
+      show(snapshot.element.kind === 'photo' ? '已删除照片' : snapshot.element.kind === 'sticker' ? '已删除贴纸' : '已删除文字', {
         action: {
           label: '撤销',
           run: () => {
@@ -255,8 +267,8 @@ export function PreviewPage() {
     setEditingTextId(null)
   }
 
-  const saveText = () => {
-    const value = textDraft.trim()
+  const saveText = (content = textDraft, choice?: ArtChoice) => {
+    const value = content.trim()
     if (!value) {
       show('先输入文字内容', { tone: 'error' })
       return
@@ -271,9 +283,9 @@ export function PreviewPage() {
                 const next = { ...element, data: { ...element.data, text: value } }
                 return { ...next, height: measuredTextHeight(next) }
               }
-              if (element.kind === 'art-text') {
-                const next = { ...element, data: { ...element.data, text: value, templateId: artTemplate } }
-                return { ...next, height: Math.max(element.height, measuredTextHeight(next)) }
+              if (element.kind === 'art-text' && choice) {
+                const next = resizeArt(element, choice, value)
+                return { ...next, height: Math.max(choice.templateId === 'seal' ? 180 : 104, measuredTextHeight(next)) }
               }
               return element
             },
@@ -284,8 +296,8 @@ export function PreviewPage() {
       } else {
         await withCurrentPage((pageId) => {
           const editor = useEditorStore.getState()
-          if (textEditor === 'art') editor.addArtTextElement(artTemplate, { pageId, text: value })
-          else editor.addTextElement('body', { pageId, text: value })
+          if (choice) editor.addArtTextElement(choice.templateId, { pageId, text: value, choice, autoPlace: true })
+          else editor.addTextElement('body', { pageId, text: value, autoPlace: true })
         })
         show('文字已添加')
       }
@@ -294,22 +306,68 @@ export function PreviewPage() {
     })()
   }
 
+  const destination = targetSide && <div className="mat-side">
+    {(['left','right'] as const).map(side =>
+      <button key={side} aria-pressed={side === targetSide}
+        onClick={() => setPickedPageId(spreadPageIds[side === 'left' ? 0 : 1])}>{side === 'left' ? '左页' : '右页'}</button>
+    )}
+  </div>
+  const existingArt = editingTextId ? findTextElement(editingTextId) : undefined
+
+  const pickSticker = (id: string) => {
+    const replaceId = sticker !== 'new' ? sticker : null
+    const target = replaceId ? album.pages.find(page => page.elements.some(el => el.id === replaceId)) : targetPage
+    if (!target) return
+    void withCurrentPage(pageId => {
+      const editor = useEditorStore.getState()
+      if (!replaceId) return editor.addStickerElement(id, { pageId, autoPlace: true })
+      const next = buildStickerElement(id, {})
+      if (!next || next.kind !== 'sticker') return
+      editor.updateElements([replaceId], el => {
+        if (el.kind !== 'sticker') return el
+        const scale = Math.min(Math.max(el.width, el.height) / Math.max(next.width, next.height),
+          (album.pageSize.width - el.x) / next.width, (album.pageSize.height - el.y) / next.height)
+        return { ...el, width: next.width * scale, height: next.height * scale, data: next.data }
+      }, '替换贴纸')
+    }, target).catch(() => show('贴纸保存失败', { tone: 'error' }))
+    setSticker(null)
+  }
+
   return (
-    <div
-      className="relative h-full w-full overflow-hidden"
-      // 告诉 Reader 左侧要给浮动按钮让出多少位置（避免压住书名）
-      style={{ ['--reader-top-inset' as string]: '4.5rem' }}
-    >
+    <div className={'studio reading-desk' + (craft ? ' is-making' : '')}>
+      <Daylight />
+      <header className="studio-bar reader-bar">
+        <button className="bar-item" disabled={opening} onClick={() => {
+          closeBook(album, spreadPageIds)
+          navigate('/')
+        }}><ArrowLeft size={18} />合上书</button>
+        <i className="bar-divider" />
+        <h1>{album.title}</h1>
+        <div className="bar-spacer" />
+        <button className="bar-item" title="页面缩略图" aria-label="页面缩略图" onClick={() => setThumbsOpen(true)}>
+          <Images size={18} /><span>目录</span>
+        </button>
+        <button className="bar-item" title="复制本机预览链接" aria-label="复制本机预览链接" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(window.location.origin + '/share/' + slug)
+            show('预览链接已复制，仅在本机此浏览器可用')
+          } catch { show('复制失败，请手动复制地址栏链接', { tone: 'error' }) }
+        }}><Share2 size={17} /></button>
+        <button disabled={opening} className="studio-button small" onClick={() => setCraft(v => !v)}>
+          {craft ? <Check size={16} /> : <PencilLine size={16} />}{craft ? '完成' : '制作'}
+        </button>
+      </header>
       <Reader
         key={initialIndex}
         album={album}
         initialIndex={initialIndex}
         onIndexChange={setCurrent}
         navigationRequest={navigationRequest}
-        onMoveTextElement={(elementId, x, y, pageId) => {
+        paused={!!(sticker || picking || thumbsOpen || paperPickerOpen || textEditor || editingPhotoId)}
+        onMoveTextElement={craft ? (elementId, x, y, pageId) => {
           void withCurrentPage(() => {
             // 同一页：只改位置；换了页：从原页摘下来，按新页的本地坐标放进去
-            useEditorStore.getState().commit('移动文字', (draft) => {
+            useEditorStore.getState().commit('移动元素', (draft) => {
               const from = draft.pages.find((page) => page.elements.some((element) => element.id === elementId))
               const to = draft.pages.find((page) => page.id === pageId)
               if (!from || !to) return
@@ -322,13 +380,13 @@ export function PreviewPage() {
             })
           })
           setPickedPageId(pageId)
-        }}
+        } : undefined}
         onResizePhotoElement={(elementId, width, height, pageId) => {
           void withCurrentPage(() => {
-            useEditorStore.getState().commit('缩放照片', (draft) => {
+            useEditorStore.getState().commit('缩放元素', (draft) => {
               const page = draft.pages.find((item) => item.id === pageId)
               const photo = page?.elements.find((element) => element.id === elementId)
-              if (!photo || photo.kind !== 'photo') return
+              if (!photo || (photo.kind !== 'photo' && photo.kind !== 'sticker')) return
               photo.width = width
               photo.height = height
             })
@@ -340,65 +398,54 @@ export function PreviewPage() {
         onDeleteElement={deleteElementById}
       />
 
-      {/* 打开书后的轻量 DIY 工具栏：不离开实体书阅读体验。 */}
-      <div className="absolute left-1/2 top-5 z-40 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-white/10 bg-ink-850/92 p-1.5 shadow-xl backdrop-blur-xl">
+      {craft && <div className="craft-tools">
         <button className="reader-diy-btn" onClick={() => setPaperPickerOpen(true)} title="在当前纸张后添加一张双面纸"><Plus className="h-3.5 w-3.5" />添加纸张</button>
-        <button className="reader-diy-btn" onClick={() => photoInput.current?.click()} title="上传照片并贴到当前页"><ImagePlus className="h-3.5 w-3.5" />照片</button>
+        <button className="reader-diy-btn" onClick={() => setPicking(true)} title="从素材库或本机选取照片"><ImagePlus className="h-3.5 w-3.5" />照片</button>
         <button className="reader-diy-btn" onClick={() => openTextEditor('text')} title="输入并添加文字"><Type className="h-3.5 w-3.5" />文字</button>
         <button className="reader-diy-btn" onClick={() => openTextEditor('art')} title="选择样式并编辑艺术字"><Sparkles className="h-3.5 w-3.5" />艺术字</button>
-      </div>
-      <input ref={photoInput} type="file" accept="image/*" multiple className="hidden" onChange={(event) => {
-        const files = Array.from(event.target.files ?? [])
-        event.target.value = ''
-        if (!files.length) return
-        void (async () => {
-          try {
-            const result = await uploadPhotos(files)
-            await withCurrentPage((pageId) => result.assets.forEach((asset, index) => useEditorStore.getState().addPhotoElement(asset, { pageId, x: 150 + index * 20, y: 220 + index * 20 })))
-            if (result.failed.length) show(`${result.failed.length} 张照片未能添加`, { tone: 'error' })
-          } catch { show('照片上传失败，请重试', { tone: 'error' }) }
-        })()
-      }} />
+        <button className="reader-diy-btn" onClick={() => setSticker('new')}><Sticker size={15} />贴纸</button>
+        <Link className="reader-diy-btn" to={'/album/' + album.id + '/edit'} state={{ pageId: targetPageId }}>
+          <PencilLine size={14} />精编
+        </Link>
+      </div>}
+      {picking && <PhotoPicker initial={[]} onCancel={() => setPicking(false)} onPick={ids => {
+        setPicking(false)
+        if (!ids.length) return
+        const assets = usePhotoStore.getState().byId
+        void withCurrentPage(pageId => ids.forEach(id => {
+          const asset = assets[id]
+          if (asset) useEditorStore.getState().addPhotoElement(asset, { pageId, autoPlace: true })
+        })).catch(() => show('保存照片失败', { tone: 'error' }))
+      }} />}
 
-      {textEditor && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-ink-850 p-5 shadow-2xl">
+      {sticker && <StickerLibrary theme={album.theme} onCancel={() => setSticker(null)} onPick={pickSticker}
+        replace={sticker !== 'new'} destination={sticker === 'new' ? destination : null} />}
+      {textEditor === 'art' && <ArtStudio theme={album.theme}
+        initial={existingArt?.kind === 'art-text' ? existingArt : undefined}
+        destination={!editingTextId && destination}
+        onSave={saveText} onCancel={() => setTextEditor(null)} onDelete={deleteEditingText} />}
+
+      {textEditor === 'text' && (
+        <div className="studio-scrim craft-modal" role="dialog" aria-modal="true">
+          <div className="studio-modal w-full max-w-lg">
             <div className="mb-4 flex items-start justify-between">
               <div>
-                <h2 className="text-base text-ink-100">{editingTextId ? '编辑文字' : textEditor === 'art' ? '添加艺术字' : '添加文字'}</h2>
+                <h2 className="text-xl font-serif">{editingTextId ? '编辑文字' : '添加文字'}</h2>
                 <p className="mt-1 text-xs text-ink-500">{editingTextId ? '修改后保存即可更新页面上的文字。' : '输入内容后即可放到当前页。'}</p>
               </div>
               <button className="tool-btn h-7 w-7" onClick={() => setTextEditor(null)} title="关闭"><X className="h-3.5 w-3.5" /></button>
             </div>
 
-            {textEditor === 'art' && (
-              <div className="mb-3 grid grid-cols-3 gap-2">
-                {ART_TEXT_OPTIONS.map((option) => (
-                  <button
-                    key={option.id}
-                    onClick={() => {
-                      setArtTemplate(option.id)
-                      if (!editingTextId) setTextDraft(option.sample)
-                    }}
-                    className={`rounded-lg border px-2 py-2 text-left transition ${artTemplate === option.id ? 'border-clay-500 bg-clay-500/10 text-ink-100' : 'border-white/10 bg-ink-800/50 text-ink-400 hover:border-white/20'}`}
-                  >
-                    <span className="block text-xs">{option.name}</span>
-                    <span className="mt-1 block truncate text-[10px] opacity-70">{option.sample}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
             {!editingTextId && targetSide && (
               <div className="mb-3 flex items-center gap-2 text-[11px] text-ink-500">
                 <span>放到</span>
-                <div className="flex rounded-lg bg-ink-800/70 p-0.5">
+                <div className="flex rounded-lg bg-amber-950/5 p-0.5">
                   {(['left', 'right'] as const).map((side) => (
                     <button
                       key={side}
                       onClick={() => setPickedPageId(side === 'left' ? spreadPageIds[0] : spreadPageIds[1])}
                       className={`rounded-md px-2.5 py-1 transition-colors ${
-                        targetSide === side ? 'bg-ink-600 text-ink-100' : 'text-ink-400 hover:text-ink-200'
+                        targetSide === side ? 'bg-white text-ink-100 shadow-sm' : 'text-ink-400 hover:text-ink-200'
                       }`}
                     >
                       {side === 'left' ? '左页' : '右页'}
@@ -419,7 +466,7 @@ export function PreviewPage() {
               }}
               rows={4}
               placeholder="写下想放在这一页的内容…"
-              className="field w-full resize-y text-sm leading-relaxed"
+              className="studio-field resize-y leading-relaxed"
             />
 
             {currentTextElements.length > 0 && !editingTextId && (
@@ -430,7 +477,7 @@ export function PreviewPage() {
                     <button
                       key={element.id}
                       onClick={() => editExistingText(element)}
-                      className="max-w-full truncate rounded-lg bg-ink-800 px-2.5 py-1.5 text-left text-[11px] text-ink-300 hover:bg-ink-700"
+                      className="max-w-full truncate rounded-lg bg-amber-950/5 px-2.5 py-1.5 text-left text-[11px] text-ink-300 hover:bg-amber-950/10"
                     >
                       {element.kind === 'art-text' ? '艺术字 · ' : '文字 · '}{element.data.text}
                     </button>
@@ -450,7 +497,7 @@ export function PreviewPage() {
               )}
               <div className="ml-auto flex gap-2">
                 <button className="btn-ghost" onClick={() => setTextEditor(null)}>取消</button>
-                <button className="btn-primary" onClick={saveText}>{editingTextId ? '保存修改' : '添加到页面'}</button>
+                <button className="btn-primary" onClick={() => saveText()}>{editingTextId ? '保存修改' : '添加到页面'}</button>
               </div>
             </div>
           </div>
@@ -458,22 +505,22 @@ export function PreviewPage() {
       )}
 
       {editingPhotoId && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-ink-850 p-5 shadow-2xl">
+        <div className="studio-scrim craft-modal" role="dialog" aria-modal="true">
+          <div className="studio-modal w-full max-w-md">
             <div className="mb-4 flex items-start justify-between">
-              <div><h2 className="text-base text-ink-100">编辑照片</h2><p className="mt-1 text-xs text-ink-500">选择相框样式和照片在相框中的展示方式。</p></div>
+              <div><h2 className="text-xl font-serif">编辑照片</h2><p className="mt-1 text-xs text-ink-500">选择相框样式和照片在相框中的展示方式。</p></div>
               <button className="tool-btn h-7 w-7" onClick={() => setEditingPhotoId(null)} title="关闭"><X className="h-3.5 w-3.5" /></button>
             </div>
             <div className="mb-4">
               <div className="mb-2 text-xs text-ink-400">相框样式</div>
               <div className="grid grid-cols-3 gap-2">
-                {PHOTO_STYLE_OPTIONS.map((option) => <button key={option.id} onClick={() => setPhotoStyleDraft(option.id)} className={`rounded-lg border px-2 py-2 text-xs transition ${photoStyleDraft === option.id ? 'border-clay-500 bg-clay-500/10 text-ink-100' : 'border-white/10 bg-ink-800/50 text-ink-400 hover:border-white/20'}`}>{option.name}</button>)}
+                {PHOTO_STYLE_OPTIONS.map((option) => <button key={option.id} onClick={() => setPhotoStyleDraft(option.id)} className={`rounded-lg border px-2 py-2 text-xs transition ${photoStyleDraft === option.id ? 'border-clay-500 bg-clay-500/10 text-ink-100' : 'border-amber-950/15 bg-white/50 text-ink-400 hover:border-amber-950/40'}`}>{option.name}</button>)}
               </div>
             </div>
             <div className="mb-5">
               <div className="mb-2 text-xs text-ink-400">相框内照片</div>
               <div className="flex gap-2">
-                {([['cover', '铺满裁切'], ['contain', '完整显示']] as const).map(([fit, label]) => <button key={fit} onClick={() => setPhotoFitDraft(fit)} className={`rounded-lg border px-3 py-2 text-xs transition ${photoFitDraft === fit ? 'border-clay-500 bg-clay-500/10 text-ink-100' : 'border-white/10 bg-ink-800/50 text-ink-400 hover:border-white/20'}`}>{label}</button>)}
+                {([['cover', '铺满裁切'], ['contain', '完整显示']] as const).map(([fit, label]) => <button key={fit} onClick={() => setPhotoFitDraft(fit)} className={`rounded-lg border px-3 py-2 text-xs transition ${photoFitDraft === fit ? 'border-clay-500 bg-clay-500/10 text-ink-100' : 'border-amber-950/15 bg-white/50 text-ink-400 hover:border-amber-950/40'}`}>{label}</button>)}
               </div>
             </div>
             <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={() => setEditingPhotoId(null)}>取消</button><button className="btn-primary" onClick={savePhoto}>保存修改</button></div>
@@ -482,77 +529,32 @@ export function PreviewPage() {
       )}
 
       {paperPickerOpen && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-ink-850 p-5 shadow-2xl">
-            <div className="mb-4 flex items-start justify-between"><div><h2 className="text-base text-ink-100">选择纸张</h2><p className="mt-1 text-xs text-ink-500">新纸有正反两面，会接在当前纸张后。</p></div><button className="tool-btn h-7 w-7" onClick={() => setPaperPickerOpen(false)}><X className="h-3.5 w-3.5" /></button></div>
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{PAPER_LIST.map((paper) => <button key={paper.id} className="overflow-hidden rounded-xl border border-white/10 text-left transition hover:border-clay-500" onClick={() => addPaper(paper)}><span className="block h-16" style={{ backgroundColor: paper.color }} /><span className="block px-2 py-1.5 text-xs text-ink-300">{paper.name}</span></button>)}</div>
+        <div className="studio-scrim craft-modal" role="dialog" aria-modal="true">
+          <div className="studio-modal w-full max-w-lg">
+            <div className="mb-4 flex items-start justify-between"><div><h2 className="text-xl font-serif">选择纸张</h2><p className="mt-1 text-xs text-ink-500">新纸有正反两面，会接在当前纸张后。</p></div><button className="tool-btn h-7 w-7" aria-label="关闭" onClick={() => setPaperPickerOpen(false)}><X className="h-3.5 w-3.5" /></button></div>
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{PAPER_LIST.map((paper) => <button key={paper.id} className="overflow-hidden rounded-xl border border-amber-950/15 text-left transition hover:border-clay-500" onClick={() => addPaper(paper)}><span className="block h-16" style={{ backgroundColor: paper.color }} /><span className="block px-2 py-1.5 text-xs text-ink-300">{paper.name}</span></button>)}</div>
           </div>
         </div>
       )}
 
-      {/* 浮动操作栏 */}
-      <div className="absolute left-5 top-5 z-40 flex items-center gap-1.5">
-        <Link to="/" className="tool-btn h-9 w-9 backdrop-blur" title="返回书架">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <Link
-          to={`/album/${album.id}/edit`}
-          className="tool-btn h-9 w-9 backdrop-blur"
-          title="继续编辑"
-        >
-          <PencilLine className="h-4 w-4" />
-        </Link>
-      </div>
-
-      <div className="absolute right-5 top-5 z-40 flex items-center gap-1.5">
-        <button
-          className="tool-btn h-9 w-9 backdrop-blur"
-          onClick={() => setThumbsOpen((value) => !value)}
-          data-active={thumbsOpen}
-          title="页面缩略图"
-        >
-          <Images className="h-4 w-4" />
-        </button>
-        <button
-          className="tool-btn h-9 w-9 backdrop-blur"
-          onClick={() => {
-            void navigator.clipboard
-              ?.writeText(`${window.location.origin}/share/${slug}`)
-              .then(() => show('分享链接已复制'))
-              .catch(() => show('复制失败，请手动复制地址栏链接', { tone: 'error' }))
-          }}
-          title="复制分享链接"
-        >
-          <Share2 className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* 缩略图抽屉 */}
-      <div
-        className={`absolute inset-x-0 bottom-0 z-40 transition-transform duration-300 ${
-          thumbsOpen ? 'translate-y-0' : 'translate-y-full'
-        }`}
-      >
-        <div className="mx-auto max-w-5xl px-4 pb-3">
-          <div className="panel flex gap-3 overflow-x-auto p-3">
+      {thumbsOpen && <div className="studio-scrim thumb-scrim" onClick={() => setThumbsOpen(false)}>
+        <section className="studio-modal" role="dialog" aria-label="目录" onClick={event => event.stopPropagation()}>
+          <div className="modal-top"><h2>目录</h2><button className="circle-action" aria-label="关闭" onClick={() => setThumbsOpen(false)}><X /></button></div>
+          <div className="thumb-grid">
             {album.pages.map((page, index) => (
-              <button
-                key={page.id}
-                onClick={() => {
-                  navigate(`/album/${album.id}/read/${index}`, { replace: true })
-                  setThumbsOpen(false)
-                }}
-                className={`shrink-0 overflow-hidden rounded-md transition-all ${
-                  index === current ? 'ring-2 ring-clay-500' : 'opacity-75 ring-1 ring-white/10 hover:opacity-100'
-                }`}
-              >
-                <PageThumb page={page} width={72} height={90} pageSize={album.pageSize} />
+              <button key={page.id} aria-current={spreadPageIds.includes(page.id)} onClick={() => {
+                setCurrent(index)
+                setPickedPageId(page.id)
+                setNavigationRequest(request => ({ token: (request?.token ?? 0) + 1, pageId: page.id }))
+                setThumbsOpen(false)
+              }}>
+                <PageThumb page={page} width={80} height={100} pageSize={album.pageSize} />
+                {index + 1}
               </button>
             ))}
           </div>
-        </div>
-      </div>
-
+        </section>
+      </div>}
       <Toast toast={toast} />
     </div>
   )

@@ -1,0 +1,39 @@
+/* 字效的尺寸以字号为单位，缩略图、画布和翻页共用。 */
+.art-ink{display:inline-block;position:relative;max-width:100%;color:var(--ink-color);box-sizing:border-box;isolation:isolate;white-space:pre-wrap;overflow-wrap:anywhere;--p:var(--ink-color);--a:var(--accent);--milk:color-mix(in srgb,var(--a) 27%,#fff9ed);--light:#fff9e9}
+.art-ink[data-effect=letterpress]{text-shadow:0 .04em var(--light),.06em .08em var(--a),.09em .13em .09em #29170d46}
+.art-ink[data-effect=marker]{background:linear-gradient(transparent 52%,var(--a) 52% 85%,transparent 85%)}
+.art-ink[data-effect=postmark]{border:.07em dashed currentColor;border-radius:.16em;box-shadow:inset 0 0 0 .09em var(--milk),inset 0 0 0 .12em var(--a);padding:.21em .45em}
+.art-ink[data-effect=pop]{-webkit-text-stroke:.18em #fff9eb;paint-order:stroke fill;filter:drop-shadow(.08em .1em 0 var(--a)) drop-shadow(.02em .03em .02em #2f1c1580)}
+.art-ink[data-effect=ribbon]{padding:.16em .66em;background:var(--p);color:var(--light);clip-path:polygon(0 0,100% 0,calc(100% - .35em) 50%,100% 100%,0 100%,.35em 50%);text-shadow:0 .04em var(--a)}
+.art-ink[data-effect=glaze]{background:linear-gradient(170deg,var(--a),var(--p) 56%,var(--a));background-clip:text;color:transparent;filter:drop-shadow(0 .04em 0 white)}
+.art-ink[data-effect=film]{background:var(--p);color:var(--light);padding:.24em .42em}
+.art-ink[data-effect=film]::after{content:'';position:absolute;inset:.06em .09em;background:repeating-linear-gradient(to right,var(--a) 0 .16em,transparent .16em .28em) top / 100% .1em no-repeat,repeating-linear-gradient(to right,var(--a) 0 .16em,transparent .16em .28em) bottom / 100% .1em no-repeat}
+.art-ink[data-effect=wave]{text-decoration:underline wavy var(--a) .054em;text-underline-offset:.15em}
+.art-ink[data-effect=seal]{border:.1em double currentColor;border-radius:50%;padding:.24em;line-height:1.1;background:color-mix(in srgb,var(--a) 13%,transparent)}
+.art-ink[data-effect=stitch]{background:var(--p);color:var(--light);outline:.04em dashed var(--a);outline-offset:-.11em;padding:.18em .5em;border-radius:.13em}
+.art-ink[data-effect=shadow]{text-shadow:.025em .025em var(--a),.05em .05em var(--a),.075em .075em var(--a),.1em .1em var(--a),.125em .125em var(--a),.15em .15em var(--a)}
+.art-ink[data-effect=ticket]{padding:.21em .65em;background:radial-gradient(circle at 0 50%,transparent .16em,var(--milk) .17em) left / 51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent .16em,var(--milk) .17em) right / 51% 100% no-repeat}
+.art-ink[data-effect=ticket]::before{content:'';position:absolute;inset:0 .4em;border-inline:.035em dashed var(--a)}
+.art-ink[data-effect=brush]::before{content:'';position:absolute;inset:13% -4%;z-index:-1;background:var(--a);opacity:.5;transform:rotate(-3deg);clip-path:polygon(0 16%,6% 5%,4% 10%,96% 3%,100% 10%,98% 43%,100% 75%,92% 89%,5% 99%,1% 89%,3% 57%,0 76%)}
+.art-ink[data-effect=neon]{color:white;text-shadow:0 0 .07em white,0 0 .21em var(--a),0 0 .35em var(--a);background:var(--p);padding:.27em .5em;border-radius:.22em}
+.art-ink[data-effect=outline]{color:transparent;-webkit-text-stroke:.035em var(--p);filter:drop-shadow(.05em .06em var(--a))}
+.art-ink[data-effect=double]{border-block:.075em double var(--a);padding:.08em .24em}
+.art-ink[data-effect=tape]{padding:.14em .45em;background:repeating-linear-gradient(65deg,#ffffff47 0 .1em,transparent .1em .24em),var(--milk);box-shadow:0 .025em .06em #28170635}
+.art-ink[data-effect=capsule]{padding:.12em .5em;color:var(--light);border-radius:2em;background:var(--p);box-shadow:0 .09em 0 var(--a)}
+.art-ink[data-effect=notebook]{background:linear-gradient(90deg,transparent .23em,var(--a) .23em .26em,transparent .26em),repeating-linear-gradient(transparent 0 1.12em,var(--a) 1.12em 1.15em,transparent 1.15em 1.25em);padding-inline:.44em}
+.art-ink[data-effect=fold]{padding:.23em .5em;background:linear-gradient(135deg,var(--milk) calc(100% - .4em),var(--a) calc(100% - .4em) calc(100% - .17em),transparent calc(100% - .17em))}
+.art-ink[data-effect=label]{padding:.1em .32em .1em .57em;border-inline-start:.32em solid var(--a);background:var(--p);color:var(--light)}
+.art-ink[data-effect=deco]{background:var(--p);padding:.26em .46em;color:var(--light);outline:.04em solid var(--a);outline-offset:-.12em;border-radius:0 .37em}
+.art-ink[data-effect=echo]{text-shadow:-.07em .02em var(--a),.06em 0 color-mix(in srgb,var(--a),white)}
+.art-ink[data-effect=dots]{background:radial-gradient(var(--a) .044em,transparent .055em) 0 0/.35em .35em,var(--milk);padding:.19em .36em;text-shadow:.03em .03em white}
+.art-ink[data-effect=serif]{border-inline:.05em solid var(--a);padding:.02em .4em}
+.art-ink[data-effect=candy]{background:repeating-linear-gradient(-45deg,var(--p) 0 .11em,var(--a) .11em .21em);background-clip:text;color:transparent;-webkit-text-stroke:.014em var(--p)}
+.art-ink[data-effect=handwritten]{border-bottom:.055em solid var(--a);text-shadow:1px 1px #fffc}
+.art-ink[data-effect=travel]{text-shadow:0 .045em white,0 .09em .03em var(--a)}
+.art-ink[data-effect=cinema]{background:var(--p);color:var(--light);border-bottom:.1em solid var(--a);padding:.21em .37em;letter-spacing:.06em}
+.art-ink[data-effect=magazine]{border-left:.19em solid var(--a);padding-left:.32em;text-transform:uppercase}
+.art-ink[data-effect=calligraphy]{text-shadow:.04em .06em 0 color-mix(in srgb,var(--a) 40%,transparent)}
+.art-ink[data-effect=twinkle]{padding-inline:.68em}
+.art-ink[data-effect=twinkle]::before,.art-ink[data-effect=twinkle]::after{content:'✦';position:absolute;color:var(--a);font:.7em Georgia,serif}
+.art-ink[data-effect=twinkle]::before{left:0;top:0}
+.art-ink[data-effect=twinkle]::after{right:0;bottom:0}

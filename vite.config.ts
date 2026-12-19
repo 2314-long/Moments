@@ -1,9 +1,10 @@
+import { materialPacks } from './scripts/materialPacks'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), materialPacks()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

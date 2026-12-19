@@ -1,9 +1,15 @@
+import { ThemeChoice } from '@/components/album/ThemeChoice'
+import { usePhotoUrl } from '@/hooks/usePhotoUrl'
+import { PhotoPicker } from '@/components/album/PhotoPicker'
+import { composeSheets } from '@/lib/photoBook'
+import { Daylight, useBookOpening } from '@/components/transition/BookOpeningTransition'
 import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  Images,
   Check,
   ChevronLeft,
   Loader2,
@@ -14,7 +20,7 @@ import {
 } from 'lucide-react'
 import type { Album, AlbumTheme, GeoPoint, PhotoAsset } from '@/types/album'
 import { PAGE_HEIGHT, PAGE_WIDTH, THEME_LIST, THEMES } from '@/lib/designTokens'
-import { newAlbumId, newPageId } from '@/lib/id'
+import { newAlbumId } from '@/lib/id'
 import { usePhotoStore } from '@/store/photoStore'
 import { persistAlbum } from '@/persistence'
 import { uploadPhotos } from '@/services/uploadService'
@@ -658,37 +664,34 @@ export function LegacyCreateAlbumPage() {
  */
 export function CreateAlbumPage() {
   const navigate = useNavigate()
+  const { openAlbum } = useBookOpening()
+  const source = useRef<HTMLDivElement>(null)
+  const { state } = useLocation()
+  const [photos, setPhotos] = useState<string[]>(state?.photoIds ?? [])
+  const [picking, setPicking] = useState(false)
+  const byId = usePhotoStore(s => s.byId)
+  const selected = photos.map(id => byId[id]).filter(Boolean)
+  const dates = selected.map(asset => asset.takenAt?.slice(0, 10)).filter((d): d is string => !!d).sort()
+  const startDate = dates[0]
+  const endDate = dates.at(-1)
+  const { show, toast } = useToast()
+  const [bookTitle, setBookTitle] = useState('')
   const [theme, setTheme] = useState<AlbumTheme>('travel')
   const [creating, setCreating] = useState(false)
 
-  const createBlankBook = async () => {
+  const createBook = async () => {
     setCreating(true)
     const now = new Date().toISOString()
-    const token = THEMES[theme]
-    const firstSheetId = `sheet_${newPageId()}`
+    const title = bookTitle.trim() || '我的纪念册'
     const album: Album = {
       id: newAlbumId(),
-      title: '未命名纪念册',
+      title,
       theme,
       pageLayout: 'duplex',
-      pages: [{
-        id: newPageId(),
-        sheetId: firstSheetId,
-        sheetSide: 'front',
-        title: '开始记录',
-        role: 'content',
-        background: { color: token.paper === 'kraft' ? '#e6d3b3' : '#f7f3ea', paper: token.paper, vignette: 0.2 },
-        elements: [],
-      }, {
-        id: newPageId(),
-        sheetId: firstSheetId,
-        sheetSide: 'back',
-        title: '开始记录（背面）',
-        role: 'content',
-        background: { color: token.paper === 'kraft' ? '#e6d3b3' : '#f7f3ea', paper: token.paper, vignette: 0.2 },
-        elements: [],
-      }],
-      photoIds: [],
+      startDate, endDate,
+      pages: composeSheets(selected, theme, title),
+      coverPhotoId: selected[0]?.id,
+      photoIds: selected.map(photo => photo.id),
       pageSize: { width: PAGE_WIDTH, height: PAGE_HEIGHT },
       author: { name: '我' },
       share: { enabled: true, slug: `album-${Date.now()}`, updatedAt: now },
@@ -697,31 +700,45 @@ export function CreateAlbumPage() {
     }
     try {
       await persistAlbum(album)
-      navigate(`/album/${album.id}/read`)
+      if (!source.current) return
+      openAlbum(album, source.current)
+      navigate(`/album/${album.id}/read`, { state: { craft: !selected.length } })
+    } catch {
+      show('保存失败，请检查本机存储空间', { tone: 'error' })
     } finally {
       setCreating(false)
     }
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <header className="flex items-center gap-3 px-7 py-5">
-        <Link to="/" className="tool-btn h-9 w-9" title="返回书架"><ArrowLeft className="h-4 w-4" /></Link>
-        <div><h1 className="font-serif text-lg text-ink-100">创建一本新纪念册</h1><p className="mt-0.5 text-xs text-ink-500">先挑一张封面，内容以后慢慢写。</p></div>
+    <div className="studio shelf creation">
+      <Daylight />
+      <header className="studio-bar">
+        <Link to="/" className="bar-item"><ArrowLeft size={18} />返回书架</Link>
       </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-7 pb-10 pt-4">
-        <div className="mb-5 flex items-center justify-between"><div><h2 className="text-sm text-ink-200">选择你的封面</h2><p className="mt-1 text-xs text-ink-500">封面随时可以在书架中更换；标题、照片和每一张内页都不是现在必填。</p></div><button className="btn-primary" onClick={() => void createBlankBook()} disabled={creating}>{creating ? '正在创建…' : '开始制作'}</button></div>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {THEME_LIST.map((item) => {
-            const selected = item.id === theme
-            return <button key={item.id} onClick={() => setTheme(item.id)} className={`group rounded-xl p-2 text-left transition-all ${selected ? 'bg-ink-700 ring-2 ring-clay-500' : 'bg-ink-850/60 hover:bg-ink-800 ring-1 ring-white/10'}`}>
-              <MiniCover theme={item.id} title="我的纪念册" />
-              <span className="mt-2 block text-xs text-ink-200">{item.name}</span><span className="mt-0.5 block text-[10px] text-ink-500">{item.mood}</span>
-            </button>
-          })}
+      <main className="shelf-center">
+        <div className="hero-book" ref={source}>
+          <div className="float-volume">
+            <BookCover album={{ id: 'draft', theme, startDate, title: bookTitle.trim() || '我的纪念册', createdAt: new Date().toISOString(), photoIds: photos }} />
+          </div>
         </div>
-        <div className="mt-auto pt-10 text-center text-xs text-ink-600">创建后会直接打开第一张厚纸；从书尾的「添加纸张」继续扩展它。</div>
+        <form className="shelf-story" onSubmit={event => { event.preventDefault(); if (!creating) void createBook() }}>
+          <h1>新建纪念册</h1>
+          <label>书名<input className="studio-field" placeholder="给这本书起个名字" value={bookTitle}
+            onChange={event => setBookTitle(event.target.value)} maxLength={64} /></label>
+          <ThemeChoice value={theme} select={setTheme} />
+          <button type="button" className="pick-photos" onClick={() => setPicking(true)}>
+            <Images size={17} />{selected.length ? '已选 ' + selected.length + ' 张 · 第一张用作封面' : '选择照片，自动排版'}
+            <ArrowRight size={15} />
+          </button>
+          <button type="submit" className="studio-button" disabled={creating || selected.length !== photos.length}>
+            {creating ? '正在创建…' : selected.length ? '生成纪念册' : '开始制作'}<ArrowRight size={18} />
+          </button>
+        </form>
       </main>
+      {picking && <PhotoPicker initial={photos} onCancel={() => setPicking(false)}
+        onPick={ids => { setPhotos(ids); setPicking(false) }} />}
+      <Toast toast={toast} />
     </div>
   )
 }
@@ -739,6 +756,7 @@ function PhotoThumb({
   selected: boolean
   onToggle: () => void
 }) {
+  const { url } = usePhotoUrl(asset.id)
   return (
     <button
       onClick={onToggle}
@@ -747,7 +765,7 @@ function PhotoThumb({
       }`}
       title={asset.name}
     >
-      <img src={asset.url} alt={asset.name ?? ''} className="h-full w-full object-cover" draggable={false} />
+      <img src={url ?? undefined} alt={asset.name ?? ''} className="h-full w-full object-cover" draggable={false} />
       {selected && (
         <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-clay-500 shadow">
           <Check className="h-2.5 w-2.5 text-white" />

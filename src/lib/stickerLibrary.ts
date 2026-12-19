@@ -8,8 +8,7 @@ import type { StickerCategory } from '@/types/album'
  *                   可着色、可无损缩放，是「手账感」的主要来源。
  *  - render: 'glyph' 使用 emoji 字形，作为轻量的自然 / 符号装饰。
  *
- * 设计上刻意保持克制：每个分类只放少量真正会用的元素，
- * 避免变成一个儿童贴纸 App。
+ * 扩展图集通过独立索引按需加载，保留原有手账贴纸的标识。
  */
 
 export interface StickerDef {
