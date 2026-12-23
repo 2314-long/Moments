@@ -33,6 +33,7 @@ export function HomePage() {
   const [title, setTitle] = useState('')
   const [subtitle, setSubtitle] = useState('')
   const [design, setDesign] = useState<Album['theme']>('travel')
+  const [replay, setReplay] = useState(0)
   const [cover, setCover] = useState<Pick<Album, 'coverMode' | 'coverPhotoId'>>({})
   const source = useRef<HTMLButtonElement>(null)
   const index = Math.max(0, albums.findIndex(a => a.id === featuredId))
@@ -91,7 +92,7 @@ export function HomePage() {
 
   return (
     <div className="studio shelf">
-      <Daylight theme={album?.theme} />
+      <Daylight key={replay} theme={panel === 'cover' ? design : album?.theme} />
       <header className="studio-bar">
         <div className="wordmark"><BookMark />时光册</div>
         <i className="bar-divider" />
@@ -119,7 +120,7 @@ export function HomePage() {
             <div className="float-volume"><BookCover album={album} /></div>
           </button>
           <section className="shelf-story" aria-live="polite">
-            <LetterStamp mark={(album.startDate || album.createdAt).slice(0,4)} />
+            <LetterStamp theme={album.theme} mark={(album.startDate || album.createdAt).slice(0,4)} />
             <div className="eyebrow">{THEMES[album.theme].name}手账
               {album.location?.region && <><span>/</span>{album.location.region.split('·')[0].trim()}</>}
             </div>
@@ -186,13 +187,13 @@ export function HomePage() {
           {panel === 'cover' && album && <>
             <div className="cover-edit">
             <div className="edit-preview">
-              <BookCover album={{ ...album, theme: design, title: title || album.title, ...cover,
+              <BookCover key={replay} album={{ ...album, theme: design, title: title || album.title, ...cover,
                 cloth: design === album.theme ? album.cloth : undefined }} />
             </div>
             <div>
             <label>书名<input className="studio-field" value={title} onChange={e => setTitle(e.target.value)} maxLength={64} /></label>
             <label>卷首语<textarea className="studio-field" rows={2} value={subtitle} onChange={e => setSubtitle(e.target.value)} maxLength={96} /></label>
-            <ThemeChoice value={design} select={setDesign} />
+            <ThemeChoice value={design} select={next => next === design ? setReplay(n => n + 1) : setDesign(next)} />
             {album.photoIds.length > 0 && <><p>封面图案</p><div className="cover-picker">
               <button type="button" className="illustration-option" aria-label="使用主题插画"
                 aria-pressed={cover.coverMode === 'illustration'} onClick={() => setCover({ ...cover, coverMode: 'illustration' })}>

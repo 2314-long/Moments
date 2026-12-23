@@ -1,0 +1,94 @@
+.paper-world.sc-world { background:var(--palette); }
+.sc-world[data-season=graduation] {--palette:linear-gradient(#152943,#415780 32%,#ec9a6d 59%,#25354a 80%)}
+.sc-world[data-season=love] {--palette:linear-gradient(#f6a8a3,#ffdcc0 31%,#e59598 60%,#98445c)}
+.sc-world[data-season=birthday] {--palette:radial-gradient(ellipse at 51% 40%,#fff4cc,#ffd983 65%,#ef924b)}
+.sc-world[data-season=family] {--palette:linear-gradient(#df7b50,#fbbb67 27%,#ffe5a2 49%,#7d8d4d 69%)}
+.sc-world[data-season=friends] {--palette:linear-gradient(#75cdd1,#ffecb0 44%,#278d94 55%,#e6b679)}
+.sc-world[data-season=daily] {--palette:repeating-linear-gradient(90deg,#ffffdc35 0 26px,transparent 26px 52px),repeating-linear-gradient(#ffffdc35 0 26px,transparent 26px 52px),#83a696}
+.sc-world[data-season=minimal] {--palette:linear-gradient(145deg,#faf6df,#e8e2cd 66%,#96a9a0)}
+.sc-world[data-season=vintage] {--palette:repeating-linear-gradient(105deg,#3e2219 0 3px,#693a28 5px,#885338 95px,#673f2b 155px)}
+.sc-stage,.sc-horizon,.sc-scatter {position:absolute;inset:0;width:100%;height:100%}
+.sc-wing {position:absolute;bottom:0;width:min(26vw,43vh);height:auto}
+.sc-right {right:0}
+.sc-left {left:0}
+.sc-cut {filter:drop-shadow(1px 2px .4px #47251986) drop-shadow(5px 7px 5px #412b244a)}
+.sc-plane {position:absolute;top:2%;left:63%;width:7%}
+.sc-love-sun,.sc-vermilion,.sc-amber-sun,.sc-pier-sun {
+  position:absolute;top:5%;left:42%;width:min(17vw,26vh);aspect-ratio:1;border-radius:50%;
+  background:#fff2cb;box-shadow:inset 2px 2px #fff7c887,2px 4px #92442a5e,5px 10px 12px #803b2521;
+}
+.sc-vermilion {left:auto;right:7%;top:12%;background:#c74c34;width:min(13vw,20vh)}
+.sc-amber-sun {left:auto;right:4%;top:16%;background:#ffe8a3}
+.sc-pier-sun {left:auto;right:5%;top:13%;background:#ffba51}
+.sc-scatter i {position:absolute;width:clamp(6px,.8vw,16px);height:clamp(11px,1.4vw,24px);box-shadow:1px 2px #782b2759}
+@media (prefers-reduced-motion:reduce) {
+  .sc-scatter,.sc-smoke,.ca-smoke {display:none}
+}
+.sc-petals i {border-radius:85% 0 74% 0}
+.sc-notepaper,.sc-map {position:absolute;inset:-10% 12%;transform:rotate(-8deg);box-shadow:var(--cut),var(--cast);background:repeating-linear-gradient(#8f634d42 0 1px,transparent 1px 33px),#fae9c7}
+.sc-map {inset:-25% 9%;transform:rotate(18deg);background:repeating-radial-gradient(ellipse at 16% 38%,#83522d56 0 1px,transparent 2px 17px),#c29459}
+.sc-daylight {position:absolute;inset:0;background:linear-gradient(117deg,#fff5c83a 13%,transparent 14% 18%,#fff5ca52 19% 32%,transparent 33% 38%,#fff5dc36 39% 53%,transparent 54%)}
+.paper-world.sc-world.quiet {background:radial-gradient(ellipse at 45% 35%,#f5eaca,#d3bc95)}
+.quiet .sc-stage {opacity:.45;mask-image:linear-gradient(90deg,#000,transparent 23% 77%,#000);filter:blur(2px)}
+.quiet .sc-stage * {animation:none!important}
+.quiet .sc-scatter {display:none}
+@media (max-width:700px) {
+  .paper-world.sc-world:not(.quiet) {background:var(--palette)}
+  .sc-stage {height:70%;background:var(--palette)}
+  .sc-world[data-season=minimal]:not(.quiet) {background:#162f38}
+  .sc-world[data-season=love]:not(.quiet) {background:#b9677c}
+  .sc-world[data-season=birthday]:not(.quiet) {background:#d76c61}
+  .sc-world[data-season=friends]:not(.quiet) {background:#f3bf72}
+  .sc-world[data-season=family]:not(.quiet) {background:#486447}
+  .sc-world[data-season=graduation]:not(.quiet) {background:#1c3249}
+  .sc-world:not([data-season=daily],[data-season=vintage]) .sc-stage {height:63%}
+  .sc-wing {width:44vw;top:14svh;bottom:auto}
+  .sc-world[data-season=daily] .sc-stage,.sc-world[data-season=vintage] .sc-stage {height:100%}
+  .sc-world[data-season=minimal] .sc-vermilion {top:10%}
+  .sc-plane {width:14%;top:6%}
+  .sc-vermilion,.sc-amber-sun,.sc-pier-sun {top:15%;width:23vw;right:1%}
+  .sc-world[data-season=graduation] .sc-wing {top:18svh}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sc-rise {transform-origin:50% 95%;animation:unfold-bank .75s var(--rise) both}
+  .sc-right .sc-rise {animation-delay:.09s}
+  .sc-hand {animation:sc-spin 60s steps(60) infinite}
+  .sc-rotor {animation:sc-spin 28s linear infinite}
+  .sc-gondola {animation:sc-spin 28s linear reverse infinite}
+  .sc-twinkle {animation:sc-glow 2s ease-in-out infinite alternate}
+  .sc-tree,.sc-branch,.sc-watch,.sc-balloon,.sc-cap,.sc-heart,.sc-flag {transform-box:fill-box;transform-origin:50% 0;animation:sc-sway 3.4s ease-in-out infinite alternate}
+  .sc-tree,.sc-balloon {transform-origin:50% 100%}
+  .sc-cap,.sc-heart {transform-origin:center;animation:sc-drift 3s ease-in-out infinite alternate}
+  .sc-plane,.sc-mist,.sc-geese,.sc-wash,.sc-daylight {animation:sc-wind 6s ease-in-out infinite alternate}
+  .sc-plane {animation-duration:4s}
+  .sc-crane {animation:sc-cruise 7s ease-in-out infinite alternate}
+  .sc-flap {transform-origin:0 0;animation:sc-flight 2.65s ease-in-out infinite alternate}
+  .sc-string {transform-origin:50% 0;animation:sc-string 4s ease-in-out infinite alternate}
+  .sc-world[data-season=daily] .sc-rise,.sc-world[data-season=vintage] .sc-rise {animation-name:sc-place}
+  .sc-world[data-season=love] .sc-rise {animation-name:sc-grow;transform-origin:0 50%}
+  .sc-world[data-season=love] .sc-right .sc-rise {transform-origin:100% 50%}
+  .sc-world[data-season=minimal] .sc-rise {animation-name:sc-glide}
+  .sc-world[data-season=birthday] .sc-rise {animation-name:sc-float}
+  .sc-scatter i {animation:sc-fall linear infinite}
+  .sc-steam,.sc-smoke {transform-origin:center;transform-box:fill-box;animation:from-stove 4.2s ease-out infinite}
+  .sc-glass,.sc-lit {animation:sc-glow 3s ease-in-out infinite alternate}
+  .sc-film-feed {animation:sc-film 12s ease-in-out infinite alternate}
+  .sc-ranges path {animation:raise-cut 1s var(--rise) both;transform-origin:50% 100%}
+  .sc-ranges path:nth-child(2n) {animation-delay:.18s}
+  [data-journey=open] .sc-world:not(.quiet) .sc-stage .sc-rise {animation:fold-back .46s ease-in both}
+  [data-journey=open] .sc-world .sc-ranges path {animation:none}
+  @keyframes sc-spin {to{transform:rotate(360deg)}}
+  @keyframes sc-glow {to{opacity:.28}}
+  @keyframes sc-sway {from{rotate:-4deg}to{rotate:5deg}}
+  @keyframes sc-drift {from{translate:0 -19px;rotate:-8deg}to{translate:0 18px;rotate:8deg}}
+  @keyframes sc-wind {from{translate:-2vw 0}to{translate:3vw 1.2vh}}
+  @keyframes sc-fall {0%{transform:translate(0,-7vh) rotate(0deg)}55%{transform:translate(-5vw,55vh) rotate(244deg)}100%{transform:translate(2vw,106vh) rotate(500deg)}}
+  @keyframes sc-film {to{translate:84px 0}}
+  @keyframes sc-cruise {from{translate:-26px 12px}to{translate:46px -15px}}
+  @keyframes sc-flight {from{transform:scaleY(.27)}to{transform:scaleY(1.08)}}
+  @keyframes sc-string {to{scale:1 .88}}
+  @keyframes sc-place {from{opacity:0;scale:1.18;translate:0 -8%;rotate:-5deg}}
+  @keyframes sc-grow {from{opacity:0;scale:.76}}
+  @keyframes sc-glide {from{opacity:0;translate:-48% 6%}}
+  @keyframes sc-float {from{opacity:0;translate:0 28%}}
+}

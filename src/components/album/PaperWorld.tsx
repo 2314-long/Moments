@@ -1,7 +1,21 @@
 import { memo, useId } from 'react'
+import { Cake, Camera, Coffee, GraduationCap, Heart, House, MountainSnow, Send, Sunset } from 'lucide-react'
 import type { AlbumTheme } from '@/types/album'
 import { CoverArtwork } from './CoverArtwork'
 import { CutLake } from './CutLake'
+import { Campus } from './Campus'
+import { Garden } from './Garden'
+import { Party } from './Party'
+import { Neighborhood } from './Neighborhood'
+import { Pier } from './Pier'
+import { CoffeeDesk } from './CoffeeDesk'
+import { InkLandscape } from './InkLandscape'
+import { Darkroom } from './Darkroom'
+
+const scenery = {
+  graduation: Campus, love: Garden, birthday: Party, family: Neighborhood,
+  friends: Pier, daily: CoffeeDesk, minimal: InkLandscape, vintage: Darkroom,
+}
 
 /**
  * 「湖畔邮局」纸景设计
@@ -220,6 +234,13 @@ function Cloud({n}:{n:number}) {
 /** Decorative scenery never takes focus or intercepts the book's pointer gestures. */
 export const PaperWorld = memo(function PaperWorld({theme = 'travel', quiet = false}: { theme?: AlbumTheme; quiet?: boolean }) {
   const id = 'bank-' + useId().replace(/:/g,'')
+  if (theme !== 'travel') {
+    const Scene = scenery[theme]
+    return <div key={theme} aria-hidden="true" className={'paper-world sc-world'+(quiet?' quiet':'')} data-season={theme}>
+      <div className="sc-stage"><Scene/></div>
+      <div className="grain"/>
+    </div>
+  }
   return <div aria-hidden="true" className={'paper-world'+(quiet?' quiet':'')} data-season={theme}>
     <svg className="bank-mask" width="0" height="0">
       <defs>
@@ -274,13 +295,18 @@ export function BookMark() {
   </svg>
 }
 
-export function LetterStamp({ mark }: {mark:string}) {
+const stampIcons = {
+  travel: MountainSnow, graduation: GraduationCap, love: Heart, birthday: Cake, family: House,
+  friends: Send, daily: Coffee, minimal: Sunset, vintage: Camera,
+}
+
+export function LetterStamp({ mark, theme }: {mark:string; theme:AlbumTheme}) {
+  const Icon = stampIcons[theme]
   return <svg className="letter-stamp" viewBox="0 0 135 86" aria-hidden="true">
     <g stroke="currentColor" fill="none">
       <path strokeWidth="2.6" d="M79 43a36 36 0 1 1-72 0a36 36 0 1 1 72 0Z"/>
       <circle cx="43" cy="43" r="31" strokeWidth="1.4" strokeDasharray="3 2"/>
-      <path strokeWidth="2.4" d="M19 48l16-19 8 11 7-7 16 15ZM23 53h38M30 58h26"/>
-      <circle cx="50" cy="25" r="4"/>
+      <Icon x={22} y={17} size={42} strokeWidth={1.55}/>
       {[0,1,2].map(i=><path key={i} transform={`translate(0 ${i*9})`} d="M70 28Q85 19 102 29T136 28" strokeWidth="2"/>)}
     </g>
     <text x="43" y="70" textAnchor="middle" fontSize="10" fontFamily="Georgia" fill="currentColor">{mark}</text>

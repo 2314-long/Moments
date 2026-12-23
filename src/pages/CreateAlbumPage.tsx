@@ -4,7 +4,7 @@ import { PhotoPicker } from '@/components/album/PhotoPicker'
 import { composeSheets } from '@/lib/photoBook'
 import { Daylight, useBookOpening } from '@/components/transition/BookOpeningTransition'
 import { useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -676,7 +676,18 @@ export function CreateAlbumPage() {
   const endDate = dates.at(-1)
   const { show, toast } = useToast()
   const [bookTitle, setBookTitle] = useState('')
-  const [theme, setTheme] = useState<AlbumTheme>('travel')
+  const [params, setParams] = useSearchParams()
+  const theme = THEME_LIST.find(item => item.id === params.get('theme'))?.id ?? 'travel'
+  const [replay, setReplay] = useState(0)
+  function previewTheme(next: AlbumTheme) {
+    if (theme === next) {
+      setReplay(n => n + 1)
+      return
+    }
+    const updated = new URLSearchParams(params)
+    updated.set('theme', next)
+    setParams(updated, { replace: true, state, preventScrollReset: true })
+  }
   const [creating, setCreating] = useState(false)
 
   const createBook = async () => {
@@ -712,21 +723,21 @@ export function CreateAlbumPage() {
 
   return (
     <div className="studio shelf creation">
-      <Daylight theme={theme} />
+      <Daylight key={replay} theme={theme} />
       <header className="studio-bar">
         <Link to="/" className="bar-item"><ArrowLeft size={18} />返回书架</Link>
       </header>
       <main className="shelf-center">
         <div className="hero-book" ref={source}>
           <div className="float-volume">
-            <BookCover album={{ id: 'draft', theme, startDate, title: bookTitle.trim() || '我的纪念册', createdAt: new Date().toISOString(), photoIds: photos }} />
+            <BookCover key={replay} album={{ id: 'draft', theme, startDate, title: bookTitle.trim() || '我的纪念册', createdAt: new Date().toISOString(), photoIds: photos }} />
           </div>
         </div>
         <form className="shelf-story" onSubmit={event => { event.preventDefault(); if (!creating) void createBook() }}>
           <h1>新建纪念册</h1>
           <label>书名<input className="studio-field" placeholder="给这本书起个名字" value={bookTitle}
             onChange={event => setBookTitle(event.target.value)} maxLength={64} /></label>
-          <ThemeChoice value={theme} select={setTheme} />
+          <ThemeChoice value={theme} select={previewTheme} />
           <button type="button" className="pick-photos" onClick={() => setPicking(true)}>
             <Images size={17} />{selected.length ? '已选 ' + selected.length + ' 张 · 第一张用作封面' : '选择照片，自动排版'}
             <ArrowRight size={15} />

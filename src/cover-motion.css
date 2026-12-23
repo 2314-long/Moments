@@ -1,0 +1,91 @@
+/* 动作仅作用在大封面。缩略图、合书和翻页使用相同插画的静止终态。 */
+:is(.hero-book,.edit-preview) .ca-relief {
+  filter:drop-shadow(1px 2px .6px #4f311c85) drop-shadow(3px 5px 3px #3b281f55);
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.hero-book,.edit-preview) .cover-art {
+    & [class*="ca-"],& .candle {transform-box:fill-box;transform-origin:center}
+    & .ca-star {animation:ca-shine 2.6s ease-in-out infinite alternate}
+    & .ca-star:nth-child(even) {animation-delay:-1.5s}
+    & .ca-leaf {animation:ca-bud .39s var(--rise) backwards}
+    & .ca-pages {transform-origin:50% 100%;animation:ca-open .78s var(--rise) backwards}
+    & .ca-cap {animation:ca-toss 1.16s ease-in-out backwards}
+    & .ca-tassel {transform-origin:50% 0;animation:ca-swing 1.9s ease-in-out infinite alternate}
+
+    & .ca-letter {animation:ca-extract .89s var(--rise) backwards}
+    & .ca-bloom {transform-origin:50% 90%;animation:ca-bud .53s var(--rise) backwards}
+    & .ca-seal {animation:ca-stamp .42s .25s backwards,ca-pulse 3.1s .9s infinite}
+    & .ca-heart {animation:ca-lift 3.5s ease-out infinite}
+
+    & .ca-cake,& .ca-wick {transform-origin:center bottom;animation:ca-stack .46s var(--rise) backwards}
+    & .ca-icing {transform-origin:center top;animation:ca-stack .5s .24s var(--rise) backwards}
+    & .ca-ignite {transform-origin:center bottom;animation:ca-bud .34s var(--rise) backwards}
+    & .candle {transform-origin:center bottom;animation:ca-flicker .78s ease-in-out infinite alternate}
+    & .ca-sprinkle {animation:ca-sprinkles 4.25s infinite ease-in-out}
+
+    & .ca-sun {animation:ca-sunrise 1.34s ease-out backwards}
+    & .ca-home,& .ca-tree {transform-origin:center bottom;animation:ca-stack .53s var(--rise) backwards}
+    & .ca-tree {animation-delay:.3s}
+    & .ca-roof {animation:ca-roof .61s .17s var(--rise) backwards}
+    & .ca-smoke {animation:ca-lift 3.36s infinite ease-out}
+    & .ca-window {animation:ca-light 2.8s ease-in-out infinite alternate}
+
+    & .ca-snapshot {animation:ca-slide .67s var(--rise) backwards}
+    & .ca-polaroid {animation:ca-snap .71s .14s var(--rise) backwards}
+    & .ca-umbrella {transform-origin:center bottom;animation:ca-bud .56s .58s var(--rise) backwards}
+    & .ca-airplane {animation:ca-flight 5s infinite ease-in-out}
+    & .ca-write {stroke-dasharray:1;animation:ca-sign .81s .74s ease-out backwards}
+    & .ca-tape {transform-origin:left center;animation:ca-open .34s .8s ease-out backwards}
+
+    & .ca-loop {animation:ca-thread .31s var(--rise) backwards}
+    & .ca-note {animation:ca-snap .65s .23s var(--rise) backwards}
+    & .ca-steam {animation:ca-aroma 3.39s infinite ease-in-out}
+    & .ca-sprig {transform-origin:left bottom;animation:ca-plant .8s .46s backwards,ca-rustle 3.6s 1.26s infinite alternate ease-in-out}
+
+    & .ca-panorama {animation:ca-unroll .96s ease-out backwards}
+    & .ca-range {animation:ca-emerge .86s ease-out backwards}
+    & .ca-birds {animation:ca-fly 14s infinite ease-in-out alternate}
+    & .ca-mist {animation:ca-shift 5.4s infinite ease-in-out alternate}
+
+    & .ca-iris {animation:ca-focus .97s ease-out backwards}
+    & .ca-clockwork {animation:ca-reel 8s linear infinite}
+    & .ca-aperture {animation:ca-lens 5.7s infinite}
+    & .ca-gleam {animation:ca-glint 5.7s infinite}
+  }
+  @keyframes ca-shine {to{scale:.46;opacity:.48;rotate:46deg}}
+  @keyframes ca-bud {from{scale:.05;opacity:0;rotate:-19deg}}
+  @keyframes ca-open {from{scale:.05 1;opacity:0}}
+  @keyframes ca-toss {
+    0% {translate:0 62px;rotate:-28deg;scale:.36;opacity:0}
+    43% {translate:0 -38px;rotate:15deg;scale:1.05;opacity:1}
+    75% {translate:0 3px;rotate:-5deg}
+    90% {translate:0 -3px;rotate:2deg}
+  }
+  @keyframes ca-swing {from{rotate:-22deg}to{rotate:27deg}}
+  @keyframes ca-extract {from{translate:0 74px;rotate:13deg;opacity:0}30%{opacity:1}70%{translate:0 -8px;rotate:-4deg}}
+  @keyframes ca-stamp {from{scale:1.78;opacity:0}75%{scale:.87}}
+  @keyframes ca-pulse {35%,62%{scale:1}42%,56%{scale:1.11}49%{scale:.94}}
+  @keyframes ca-lift {0%{translate:0 0;scale:.25;opacity:0}24%{opacity:.85}to{translate:18px -55px;scale:1.2;opacity:0}}
+  @keyframes ca-stack {from{scale:1 .04;opacity:0}75%{scale:1 1.07}}
+  @keyframes ca-flicker {from{transform:scale(.97,.87) skewX(-9deg)}to{transform:scale(.88,1.09) skewX(7deg)}}
+  @keyframes ca-sprinkles {0%,100%{translate:0 -6px}50%{translate:2px 10px;rotate:168deg}}
+  @keyframes ca-sunrise {from{translate:0 86px;opacity:0}}
+  @keyframes ca-roof {from{translate:0 -54px;rotate:8deg;opacity:0}76%{translate:0 4px}}
+  @keyframes ca-light {from{fill:#d78140}to{fill:#fff5a3}}
+  @keyframes ca-slide {from{translate:-115px 70px;rotate:-35deg;opacity:0}}
+  @keyframes ca-snap {from{translate:114px -62px;rotate:36deg;opacity:0}}
+  @keyframes ca-flight {0%,100%{translate:-4px 3px}45%{translate:18px -17px;rotate:-12deg}}
+  @keyframes ca-sign {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes ca-thread {from{translate:-18px 0;opacity:0}}
+  @keyframes ca-aroma {0%{translate:0 5px;scale:.6;opacity:0}35%{opacity:.85}to{translate:7px -16px;scale:1.35;opacity:0}}
+  @keyframes ca-plant {from{rotate:46deg;scale:0;opacity:0}}
+  @keyframes ca-rustle {to{rotate:6deg}}
+  @keyframes ca-unroll {from{clip-path:inset(0 49%)}to{clip-path:inset(0)}}
+  @keyframes ca-emerge {from{translate:0 76px}}
+  @keyframes ca-fly {to{translate:116px 18px}}
+  @keyframes ca-shift {to{translate:36px 2px}}
+  @keyframes ca-focus {from{clip-path:circle(0 at center)}to{clip-path:circle(75% at center)}}
+  @keyframes ca-reel {to{stroke-dashoffset:-77}}
+  @keyframes ca-lens {0%,72%{rotate:0deg}77%{scale:.49;rotate:42deg}87%,100%{scale:1;rotate:103deg}}
+  @keyframes ca-glint {0%,71%,95%,100%{opacity:.12}80%{opacity:.87}}
+}

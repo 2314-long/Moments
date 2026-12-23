@@ -24,16 +24,7 @@
   background: linear-gradient(169deg,#b6d5d2 0%,#f2e4bd 39%,#cfd8b3 64%);
   --shadow: #51412655;
   --sky-tint: #f0cb81;
-  --scene-tone: none;
 }
-.paper-world[data-season="love"] { --sky-tint:#f3a18c; --scene-tone:hue-rotate(-22deg) }
-.paper-world[data-season="graduation"] { --sky-tint:#efbb6a; --scene-tone:hue-rotate(17deg) }
-.paper-world[data-season="vintage"] { --sky-tint:#e0a95a; --scene-tone:sepia(.34) }
-.paper-world[data-season="birthday"] { --sky-tint:#f88455; --scene-tone:saturate(1.13) hue-rotate(-12deg) }
-.paper-world[data-season="family"] { --sky-tint:#fabe8b; --scene-tone:hue-rotate(-12deg) }
-.paper-world[data-season="friends"] { --sky-tint:#f7b975; --scene-tone:hue-rotate(24deg) }
-.paper-world[data-season="daily"] { --sky-tint:#efaf70; --scene-tone:saturate(.78) }
-.paper-world[data-season="minimal"] { --sky-tint:#ef9b72; --scene-tone:saturate(.48) }
 .grain, .stock-grain {
   background: var(--fibre);
   mix-blend-mode: multiply;
@@ -67,7 +58,7 @@
 }
 .bank.east { transform:scaleX(-1) }
 .shore.east { transform:scaleX(-1) }
-.shore { width:100%; height:100%; filter:var(--scene-tone); transition:filter .55s }
+.shore { width:100%; height:100% }
 .west { left:-2% }
 .east { right:-2% }
 .paper-grove { filter:drop-shadow(1px 2px .45px #263722ad) drop-shadow(5px 6px 3px #263d2c4a) }
@@ -384,11 +375,11 @@
   }
   [data-journey="open"] .reading-desk .paper-world:not(.quiet) .ridge { animation-delay:.11s }
   [data-journey="close"] .shelf-story { animation:paper-stand .48s .23s var(--rise) backwards;transform-origin:50% 85% }
-  .creation .hero-book :is(.cover-art,.cameo) {animation:paper-stand .52s var(--rise) both;transform-origin:50% 90%}
-  .hero-book .inlay {transform-box:fill-box; transform-origin:center bottom;animation:print-rise .58s var(--rise) backwards}
-  .hero-book .inlay:nth-of-type(2) {animation-delay:.08s}
-  .hero-book .inlay:nth-of-type(3) {animation-delay:.16s}
-  .hero-book .inlay:nth-of-type(4) {animation-delay:.24s}
+  :is(.creation .hero-book,.edit-preview) .cameo {animation:paper-stand .52s var(--rise) both;transform-origin:50% 90%}
+  :is(.hero-book,.edit-preview) .inlay {transform-box:fill-box; transform-origin:center bottom;animation:print-rise .58s var(--rise) backwards}
+  :is(.hero-book,.edit-preview) .inlay:nth-of-type(2) {animation-delay:.08s}
+  :is(.hero-book,.edit-preview) .inlay:nth-of-type(3) {animation-delay:.16s}
+  :is(.hero-book,.edit-preview) .inlay:nth-of-type(4) {animation-delay:.24s}
   @keyframes paper-stand {
     from {transform:perspective(850px) rotateX(-87deg);opacity:0}
     26% {opacity:1}

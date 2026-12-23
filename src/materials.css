@@ -15,8 +15,6 @@
 .cover-choices legend{font-size:14px;color:var(--dim)}
 .creation .shelf-story{gap:16px}
 .creation .shelf-center{padding-bottom:30px}
-.creation .hero-book .cover-art,.creation .hero-book .cameo{animation:engrave .46s ease-out}
-@keyframes engrave{from{opacity:.25;transform:translateY(2%) scale(.96)}}
 .linen .cover-lettering{text-wrap:balance}
 .linen:not([data-theme=travel]) .cover-lettering{font-size:8cqw;line-height:1.18;max-height:2.36em}
 .linen[data-theme=graduation] .cover-label{top:10%;font-family:Georgia,serif}
@@ -30,9 +28,6 @@
 .linen[data-theme=birthday] .gold,.linen[data-theme=friends] .cover-lettering{background:none;-webkit-text-fill-color:#ffefd1;text-shadow:.45cqw .5cqw 0 #c36147}
 .linen[data-theme=birthday] .cover-date{top:84%}
 .linen[data-theme=birthday] .candle{transform-box:fill-box;transform-origin:bottom center}
-.hero-book .candle{animation:flicker 1.5s ease-in-out infinite alternate}
-.hero-book g:nth-child(even)>.candle{animation-delay:-.7s}
-@keyframes flicker{from{transform:scaleY(.91) skewX(-5deg)}to{transform:scaleY(1.08) skewX(7deg)}}
 .linen[data-theme=family] .cover-label{top:86%;letter-spacing:.32em}
 .linen[data-theme=family] .cover-lettering{top:76%;font-family:"ZCOOL XiaoWei",serif}
 .linen[data-theme=family] .cover-date{display:none}
