@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, BookOpen, Copy } from 'lucide-react'
+import { BookMark } from '@/components/album/PaperWorld'
+import { ArrowLeft, ArrowRight, Copy } from 'lucide-react'
 import { useLibraryStore } from '@/store/libraryStore'
 import { Reader } from '@/components/reader/Reader'
 import { BookCover, formatRange } from '@/components/album/BookCover'
@@ -30,7 +31,7 @@ export function SharePage() {
 
   if (reading) return (
     <div className="studio reading-desk">
-      <Daylight />
+      <Daylight theme={album.theme} quiet />
       <Reader album={album} onSpreadChange={setSpread} />
       <header className="studio-bar reader-bar">
         <button className="bar-item" disabled={opening} onClick={() => {
@@ -50,9 +51,9 @@ export function SharePage() {
   }
   return (
     <div className="studio shelf">
-      <Daylight />
+      <Daylight theme={album.theme} />
       <header className="studio-bar">
-        <Link className="wordmark" to="/"><BookOpen />时光册</Link>
+        <Link className="wordmark" to="/"><BookMark />时光册</Link>
         <div className="bar-spacer" />
         <Link to="/create" className="bar-item">制作我的纪念册 <ArrowRight size={16} /></Link>
       </header>

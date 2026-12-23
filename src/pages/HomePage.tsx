@@ -1,3 +1,4 @@
+import { BookMark, LetterStamp } from '@/components/album/PaperWorld'
 import { ThemeChoice } from '@/components/album/ThemeChoice'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -12,6 +13,7 @@ import { BookCover, CLOTHS, clothColor, formatRange } from '@/components/album/B
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Toast, useToast } from '@/components/ui/Toast'
 import { usePhotoUrl } from '@/hooks/usePhotoUrl'
+import { coverMode } from '@/lib/bookLayout'
 import { THEMES } from '@/lib/designTokens'
 import type { Album } from '@/types/album'
 import { Daylight, useBookOpening } from '@/components/transition/BookOpeningTransition'
@@ -31,7 +33,7 @@ export function HomePage() {
   const [title, setTitle] = useState('')
   const [subtitle, setSubtitle] = useState('')
   const [design, setDesign] = useState<Album['theme']>('travel')
-  const [cover, setCover] = useState<string>()
+  const [cover, setCover] = useState<Pick<Album, 'coverMode' | 'coverPhotoId'>>({})
   const source = useRef<HTMLButtonElement>(null)
   const index = Math.max(0, albums.findIndex(a => a.id === featuredId))
   const album = albums[index]
@@ -73,7 +75,7 @@ export function HomePage() {
     setDesign(album.theme)
     setTitle(album.title)
     setSubtitle(album.subtitle ?? '')
-    setCover(album.coverPhotoId ?? album.photoIds[0])
+    setCover({ coverMode: coverMode(album), coverPhotoId: album.coverPhotoId ?? album.photoIds[0] })
     setPanel('cover')
   }
 
@@ -89,9 +91,9 @@ export function HomePage() {
 
   return (
     <div className="studio shelf">
-      <Daylight />
+      <Daylight theme={album?.theme} />
       <header className="studio-bar">
-        <div className="wordmark"><BookOpen />时光册</div>
+        <div className="wordmark"><BookMark />时光册</div>
         <i className="bar-divider" />
         <button className="bar-item" onClick={() => setPanel('books')}>我的书架 <ChevronDown size={15} /></button>
         <div className="bar-spacer" />
@@ -117,6 +119,7 @@ export function HomePage() {
             <div className="float-volume"><BookCover album={album} /></div>
           </button>
           <section className="shelf-story" aria-live="polite">
+            <LetterStamp mark={(album.startDate || album.createdAt).slice(0,4)} />
             <div className="eyebrow">{THEMES[album.theme].name}手账
               {album.location?.region && <><span>/</span>{album.location.region.split('·')[0].trim()}</>}
             </div>
@@ -183,17 +186,23 @@ export function HomePage() {
           {panel === 'cover' && album && <>
             <div className="cover-edit">
             <div className="edit-preview">
-              <BookCover album={{ ...album, theme: design, title: title || album.title, coverPhotoId: cover,
+              <BookCover album={{ ...album, theme: design, title: title || album.title, ...cover,
                 cloth: design === album.theme ? album.cloth : undefined }} />
             </div>
             <div>
             <label>书名<input className="studio-field" value={title} onChange={e => setTitle(e.target.value)} maxLength={64} /></label>
             <label>卷首语<textarea className="studio-field" rows={2} value={subtitle} onChange={e => setSubtitle(e.target.value)} maxLength={96} /></label>
             <ThemeChoice value={design} select={setDesign} />
-            {album.photoIds.length > 0 && <><p>封面照片</p><div className="cover-picker">
-              {album.photoIds.map(id => <CoverOption key={id} id={id} picked={id === cover} choose={() => setCover(id)} />)}
+            {album.photoIds.length > 0 && <><p>封面图案</p><div className="cover-picker">
+              <button type="button" className="illustration-option" aria-label="使用主题插画"
+                aria-pressed={cover.coverMode === 'illustration'} onClick={() => setCover({ ...cover, coverMode: 'illustration' })}>
+                <Paintbrush size={18} />插画
+              </button>
+              {album.photoIds.map(id => <CoverOption key={id} id={id}
+                picked={cover.coverMode === 'photo' && id === cover.coverPhotoId}
+                choose={() => setCover({ coverMode: 'photo', coverPhotoId: id })} />)}
             </div></>}
-            <button className="studio-button" disabled={!title.trim()} onClick={() => void change({ theme: design, cloth: design === album.theme ? album.cloth : undefined, title: title.trim(), subtitle: subtitle.trim(), coverPhotoId: cover })}>保存修改<Check size={16} /></button>
+            <button className="studio-button" disabled={!title.trim()} onClick={() => void change({ theme: design, cloth: design === album.theme ? album.cloth : undefined, title: title.trim(), subtitle: subtitle.trim(), ...cover })}>保存修改<Check size={16} /></button>
             </div></div>
           </>}
           {panel === 'settings' && <>

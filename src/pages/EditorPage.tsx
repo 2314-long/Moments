@@ -311,7 +311,7 @@ export function EditorPage() {
   const pageIndex = album.pages.findIndex((p) => p.id === activePageId)
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="paper-editor flex h-full flex-col overflow-hidden">
       <EditorTopBar
         albumTitle={album.title}
         pageIndex={Math.max(0, pageIndex)}

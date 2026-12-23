@@ -2,9 +2,19 @@ import { freePosition } from '../src/lib/placement.ts'
 import { rectsIntersect } from '../src/lib/geometry.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildDuplexSpreads, readerScale, shouldTurnPage } from '../src/lib/bookLayout.ts'
+import { buildDuplexSpreads, coverMode, readerScale, shouldTurnPage } from '../src/lib/bookLayout.ts'
 import { composeSheets } from '../src/lib/photoBook.ts'
 import type { PhotoAsset } from '../src/types/album.ts'
+
+test('演示封面可以选回首张照片，其他纪念册保留原照片或使用主题插画', () => {
+  const demo = { id: 'alb_demo_jiuzhaigou', theme: 'travel' as const, coverPhotoId: 'ph_lake_01', photoIds: ['ph_lake_01'] }
+  assert.equal(coverMode(demo), 'illustration')
+  assert.equal(coverMode({ ...demo, coverMode: 'photo' }), 'photo')
+  const book = { ...demo, id: 'my-album' }
+  assert.equal(coverMode(book), 'photo')
+  assert.equal(coverMode({ ...book, coverMode: 'illustration' }), 'illustration')
+  assert.equal(coverMode({ ...book, coverPhotoId: undefined, photoIds: [] }), 'illustration')
+})
 
 test('短拖回弹，足够快的短划或越过阈值的慢拖完成翻页', () => {
   assert.equal(shouldTurnPage(0.07, 1), false)

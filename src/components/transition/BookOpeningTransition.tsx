@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState } from 're
 import type { CSSProperties, ReactNode } from 'react'
 import type { Album, Page } from '@/types/album'
 import { BookCover, BookCoverInside, clothColor } from '@/components/album/BookCover'
+import { PaperWorld } from '@/components/album/PaperWorld'
 import { BookPage } from '@/components/book/BookPage'
 
 type Snapshot = { box: DOMRect; transform: string }
@@ -29,14 +30,12 @@ export function useBookOpening() {
   return value
 }
 
-export function Daylight() {
-  return <div className="daylight" aria-hidden="true">
-    {Array.from({ length: 14 }, (_, i) =>
-      <i key={i} style={{
-        left: ((i * 47 + 8) % 98) + '%', top: ((i * 23 + 16) % 98) + '%',
-        animationDelay: -i * 1.7 + 's', animationDuration: 11 + i % 6 + 's',
-      }} />)}
-  </div>
+export function Daylight({ theme, quiet = false }: { theme?: Album['theme']; quiet?: boolean }) {
+  const { opening } = useBookOpening()
+  return <>
+    <PaperWorld theme={theme} quiet={quiet} />
+    {opening && quiet && <PaperWorld theme={theme} />}
+  </>
 }
 
 function measure(element: HTMLElement): Snapshot {

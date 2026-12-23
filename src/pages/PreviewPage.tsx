@@ -335,7 +335,7 @@ export function PreviewPage() {
 
   return (
     <div className={'studio reading-desk' + (craft ? ' is-making' : '')}>
-      <Daylight />
+      <Daylight quiet theme={album.theme} />
       <header className="studio-bar reader-bar">
         <button className="bar-item" disabled={opening} onClick={() => {
           closeBook(album, spreadPageIds)

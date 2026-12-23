@@ -13,24 +13,7 @@
   color: var(--ink);
   background: radial-gradient(ellipse at 37% 25%, #fffaf0, transparent 85%), #e6dfcd;
 }
-.daylight, .daylight::before, .daylight::after {
-  position: absolute; inset: 0; pointer-events: none;
-}
-.daylight { overflow: hidden; z-index: -1; }
-.daylight::before {
-  content: ''; inset: -45%;
-  transform: rotate(26deg);
-  background: linear-gradient(90deg, #33240929 20%, transparent 20% 27%, #61471512 27% 29%, transparent 29% 67%, #4d361613 67% 73%, transparent 73% 79%, #38230017 79%);
-  filter: blur(19px);
-}
-.daylight::after {
-  content: ''; opacity: .19;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.81' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.52'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
-}
-.daylight i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 9px 3px #ffeba7b0; animation: mote ease-in-out infinite; }
-.daylight i:nth-child(3n) { width: 2px; height: 2px; }
-@keyframes mote { 0%,100% { transform: translate(-15px,38px); opacity: 0 } 46% { opacity: .83 } 96% {transform: translate(46px,-94px); opacity:0} }
+
 .studio-bar, .wordmark, .bar-item, .studio-button, .circle-action, .shelf-actions, .shelf-foot,
 .shelf-caption, .eyebrow, .swatches, .modal-row, .modal-top, .reader-pager, .craft-tools {
   display: flex; align-items: center;
@@ -132,14 +115,11 @@
 .cameo{position:absolute;left:21.5%;top:21%;width:62%;height:43%;border-radius:52% 52% 1cqw 1cqw / 62% 62% 1cqw 1cqw;overflow:hidden;outline:max(.36cqw,.6px) solid #eaca8b;outline-offset:1.22cqw}
 .cameo img,.frontispiece img,.engraving{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .engraving {background:linear-gradient(145deg,transparent 63%,#253a35 63%),linear-gradient(36deg,#446158 38%,transparent 38%),linear-gradient(146deg,transparent 43%,#8e9f87 43%),linear-gradient(#c6d6c8,#faf0ce)}
-.gold-sun{position:absolute;width:15%;aspect-ratio:1;left:43%;top:19%;border-radius:50%;background:linear-gradient(120deg,#ffe6ac,#eac481);box-shadow:0 1px 14px #fff0c9b0}
+
 .cover-lettering {font-size:9.4cqw;line-height:1.23;font-weight:500;letter-spacing:.07em;top:75.5%;transform:translateY(-50%);overflow-wrap:anywhere}
 .cover-date {top:86%;font:italic 4.5cqw/1 Georgia,serif;letter-spacing:.13em}
 .silk-ribbon {position:absolute;left:10%;top:92%;width:7%;height:16%;background:linear-gradient(90deg,#813323,#c6623f 34%,#ac4e34);clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%);transition:transform .55s}
-.foil-shine {position:absolute;inset:-15% -30%;pointer-events:none;background:linear-gradient(110deg,transparent 35%,#ffeaab12 43%,#fffbde50 49%,#ffeda920 53%,transparent 64%);transform:translateX(-95%);mix-blend-mode:screen}
-@keyframes glint {from{transform:translateX(-95%)} to{transform:translateX(95%)}}
-.hero-book .foil-shine{animation:glint 1.35s .37s cubic-bezier(.28,.58,.52,.91) both}
-.hero-book:hover .foil-shine,.journey-front .foil-shine{animation:glint .94s ease-out}
+
 .frontispiece {background:linear-gradient(96deg,#faf6eb,#f4efdf);color:#665d4b;padding:8.75% 7% 13.75% 6%;position:relative}
 .frontispiece > div:last-child{position:absolute;bottom:3%;left:7%;right:7%;display:flex;justify-content:space-between;font:italic 29px Georgia,serif;letter-spacing:.05em}
 .frontispiece img{border-radius:3px;object-position:58% center}
@@ -158,7 +138,7 @@
 [data-journey] .shelf-center,[data-journey] .hero-book {animation-duration:.001s}
 [data-journey] .shelf-story > * {animation-delay:.34s}
 [data-journey] .studio-bar,[data-journey] .reader-pager,[data-journey] .shelf-foot {animation:desk-rise .32s .35s backwards}
-@media (prefers-reduced-motion:reduce){.daylight i,.foil-shine{display:none}.hero-book .float-volume{transform:rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.hero-book .float-volume{transform:rotate(-4deg)}}
 
 /* 管理和新建 */
 .empty-shelf{margin:auto;display:grid;justify-items:center;gap:24px}

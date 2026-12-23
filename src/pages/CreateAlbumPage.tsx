@@ -712,7 +712,7 @@ export function CreateAlbumPage() {
 
   return (
     <div className="studio shelf creation">
-      <Daylight />
+      <Daylight theme={theme} />
       <header className="studio-bar">
         <Link to="/" className="bar-item"><ArrowLeft size={18} />返回书架</Link>
       </header>

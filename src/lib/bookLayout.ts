@@ -1,4 +1,13 @@
-import type { Page } from '@/types/album'
+import type { Album, Page } from '@/types/album'
+
+/** 旧演示册默认展示纸雕。用户明确选过的照片（包括原来的第一张）优先。 */
+export function coverMode(album: Pick<Album, 'id' | 'theme' | 'coverMode' | 'coverPhotoId' | 'photoIds'>) {
+  if (album.coverMode) return album.coverMode
+  if (album.id === 'alb_demo_jiuzhaigou' && album.theme === 'travel' && album.coverPhotoId === 'ph_lake_01') {
+    return 'illustration'
+  }
+  return album.coverPhotoId || album.photoIds.length ? 'photo' : 'illustration'
+}
 
 export type PageSpread = [number | null, number | null]
 

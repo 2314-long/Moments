@@ -1,7 +1,10 @@
+import { Foldout } from './PaperWorld'
+import { CutLake } from './CutLake'
 import { CoverArtwork } from './CoverArtwork'
 import type { CSSProperties } from 'react'
 import type { Album } from '@/types/album'
 import { usePhotoUrl } from '@/hooks/usePhotoUrl'
+import { coverMode } from '@/lib/bookLayout'
 import { THEMES } from '@/lib/designTokens'
 
 export const CLOTHS = {
@@ -10,7 +13,7 @@ export const CLOTHS = {
   indigo: { name: '靛蓝', color: '#31445e' },
 }
 
-type CoverData = Pick<Album, 'theme' | 'title' | 'cloth' | 'coverPhotoId' | 'startDate' | 'createdAt' | 'photoIds' | 'id'>
+type CoverData = Pick<Album, 'theme' | 'title' | 'cloth' | 'coverMode' | 'coverPhotoId' | 'startDate' | 'createdAt' | 'photoIds' | 'id'>
 type CoverProps = { album: CoverData; width?: number; height?: number; showPages?: boolean }
 
 export function clothColor(album: Pick<Album, 'cloth' | 'theme'>) {
@@ -31,14 +34,15 @@ function useCover(album: CoverData) {
   // 静态封面无需等待本地素材索引加载。
   const src = url ?? (demo && id === 'ph_lake_01' ? '/demo/lake-01.png' : null)
   return {
-    src, demo, asset,
+    src, asset,
     label: demo && album.theme === 'travel' ? 'JIUZHAIGOU' : labels[album.theme],
     date: [months[Number(date.slice(5)) - 1], date.slice(0, 4)].filter(Boolean).join('  '),
   }
 }
 
 export function BookCover({ album, width, height, showPages = true }: CoverProps) {
-  const { src, demo, label, date } = useCover(album)
+  const { src: photo, label, date } = useCover(album)
+  const src = coverMode(album) === 'photo' ? photo : null
   const style = { width, height, '--cloth': clothColor(album) } as CSSProperties
   return (
     <div className={showPages ? 'binding bound' : 'binding'} style={style} aria-hidden="true">
@@ -47,14 +51,13 @@ export function BookCover({ album, width, height, showPages = true }: CoverProps
         {album.theme === 'travel' ? <div className="gilt-rule" /> : <CoverArtwork key={album.theme} theme={album.theme} src={src} />}
         <div className="gold cover-label">{label}</div>
         {album.theme === 'travel' && <div className="cameo">
-          {src ? <img draggable={false} alt="" src={src} /> : <div className="engraving" />}
-          {(!src || (demo && album.coverPhotoId?.startsWith('ph_lake'))) && <span className="gold-sun" />}
+          {src ? <img draggable={false} alt="" src={src}/> : <CutLake />}
         </div>}
         <div className="cover-lettering gold" style={{ fontSize: album.title.length > 9 ? '6.3cqw' : album.title.length > 7 ? '7.4cqw' : undefined }}>
           {album.title}
         </div>
         <div className="gold cover-date">{date}</div>
-        <div key={clothColor(album)} className="foil-shine" />
+        <div className="stock-grain" />
       </div>
     </div>
   )
@@ -69,12 +72,7 @@ export function BookCoverInside({ album, width, height, end = false }: CoverProp
       <div className={'endpaper ' + (end ? 'right' : 'left')} style={{ width, height, '--cloth': clothColor(album) } as CSSProperties} aria-hidden="true">
         <div className="endpaper-rule" />
         <span>{end ? 'FIN' : label}</span>
-        <svg width="272" height="200" viewBox="0 0 272 200" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <circle cx="146" cy="60" r="24" fill="#c99d5d" stroke="none" />
-          {Array.from({ length: 13 }, (_, n) => <path key={n} transform={'rotate(' + (n * 15 - 90) + ' 146 60)'} d="M146 26V13" />)}
-          <path d="M7 133 79 64 112 95 128 82 166 114 204 69 265 133M56 133 95 92 136 133M131 133 155 105M144 133 194 92 238 133" />
-          <path d="M9 139H263M34 148H119M129 148H245M51 157H169M181 157H218M89 166H186M113 175H156" />
-        </svg>
+        <Foldout theme={album.theme} />
         <em>{date}</em>
         <div className={'paper-fold ' + (end ? 'right' : 'left')} />
       </div>

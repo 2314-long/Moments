@@ -353,6 +353,8 @@ export interface Album {
   pageLayout?: 'duplex'
   /** 书衣独立于纸张主题，旧册子沿用主题默认色。 */
   cloth?: 'jade' | 'chestnut' | 'indigo'
+  /** 选择主题插画时，照片仍可用于内封。 */
+  coverMode?: 'illustration' | 'photo'
   /** 封面照片 */
   coverPhotoId?: ID
   startDate?: string
