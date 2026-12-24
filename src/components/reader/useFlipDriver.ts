@@ -1,13 +1,14 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { shouldTurnPage } from '@/lib/bookLayout'
+import { foldAt, type FaceRole } from '@/lib/pageRelief'
 
 type Direction = 'next' | 'prev'
 type Flip = { direction: Direction; progress: number; fromIndex: number; toIndex: number }
-export const FLIP_DURATION = 520
+export const FLIP_DURATION = 680
 export const easeSettle = (t: number) => t * t * (3 - 2 * t)
 
-/** 一次翻动仅缓存一组运动节点。中间帧只更新纸板、投影和反光。 */
+/** 起手时缓存节点。纸板、纸雕与素材共用同一进度，反向拖动也不重启动画。 */
 function bindTurn(root: HTMLElement, direction: Direction) {
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)
   const board = get('[data-progress]')
@@ -19,7 +20,16 @@ function bindTurn(root: HTMLElement, direction: Direction) {
   const single = !!get('[data-single="true"]')
   const forward = direction === 'next'
   const thickness = Number(back?.dataset.turnBack ?? 0)
-  return (t: number) => {
+  const pages = Array.from(root.querySelectorAll<HTMLElement>('[data-pop-page]'), page => {
+    const moving = !!page.closest('[data-turn]')
+    let role: FaceRole
+    if (single) role = moving ? (forward ? 'front' : 'back') : (forward ? 'destination' : 'source')
+    else if (moving) role = page.closest('[data-face]')?.getAttribute('data-face') === 'back' ? 'back' : 'front'
+    else role = (page.dataset.popPage === 'left') === forward ? 'source' : 'destination'
+    page.dataset.folding = ''
+    return { page, role }
+  })
+  function paint(t: number) {
     const lift = Math.sin(Math.PI * t)
     if (board) board.dataset.progress = t.toFixed(5)
     const angle = single ? -99 * (forward ? t : 1 - t) : (forward ? -180 : 180) * t
@@ -31,7 +41,20 @@ function bindTurn(root: HTMLElement, direction: Direction) {
     }
     if (l) l.style.opacity = String(lift * (forward ? t : 1-t))
     if (r) r.style.opacity = String(lift * (forward ? 1-t : t))
+    for (const {page, role} of pages) {
+      const fold = foldAt(t, role, single)
+      page.style.setProperty('--pc-fold', fold.toFixed(4))
+      page.style.setProperty('--pc-wave', (4 * fold * (1 - fold)).toFixed(4))
+    }
   }
+  function reset() {
+    for (const {page} of pages) {
+      delete page.dataset.folding
+      page.style.removeProperty('--pc-fold')
+      page.style.removeProperty('--pc-wave')
+    }
+  }
+  return { paint, reset }
 }
 
 export function useFlipDriver(root: RefObject<HTMLDivElement>, spreadIndex: number, count: number,
@@ -54,8 +77,10 @@ export function useFlipDriver(root: RefObject<HTMLDivElement>, spreadIndex: numb
   useLayoutEffect(() => () => cancelAnimationFrame(raf.current), [])
   useLayoutEffect(() => {
     if (!flip || !root.current || flip.progress === 1) return
-    paint.current = bindTurn(root.current, flip.direction)
+    const turn = bindTurn(root.current, flip.direction)
+    paint.current = turn.paint
     paint.current(current.current?.progress ?? flip.progress)
+    return turn.reset
   }, [flip, root])
 
   const start = useCallback((direction: Direction, progress = 0) => {
@@ -78,7 +103,7 @@ export function useFlipDriver(root: RefObject<HTMLDivElement>, spreadIndex: numb
     if (!state) return
     const from = state.progress
     const distance = (finish ? 1 : 0) - from
-    const duration = Math.max(130, Math.abs(distance) * (finish ? FLIP_DURATION : 370))
+    const duration = Math.max(130, Math.abs(distance) * (finish ? (gesture ? 520 : FLIP_DURATION) : 370))
     let first: number | undefined
     const tick = (now: number) => {
       first ??= now

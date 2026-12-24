@@ -4,6 +4,7 @@ import type { Album, Page } from '@/types/album'
 import { BookCover, BookCoverInside, clothColor } from '@/components/album/BookCover'
 import { PaperWorld } from '@/components/album/PaperWorld'
 import { BookPage } from '@/components/book/BookPage'
+import { ReliefContext } from '@/components/book/PageRelief'
 
 type Snapshot = { box: DOMRect; transform: string }
 type Journey = {
@@ -16,6 +17,8 @@ type Journey = {
 }
 type OpeningContextValue = {
   opening: boolean
+  paperCuts: boolean
+  setPaperCuts: (enabled: boolean) => void
   featuredId: string
   feature: (id: string) => void
   openAlbum: (album: Album, source: HTMLElement) => void
@@ -46,6 +49,7 @@ function measure(element: HTMLElement): Snapshot {
 export function BookOpeningProvider({ children }: { children: ReactNode }) {
   const [trip, travel] = useState<Journey | null>(null)
   const [featuredId, feature] = useState('')
+  const [paperCuts, setPaperCuts] = useState(true)
   function openAlbum(album: Album, source: HTMLElement) {
     feature(album.id)
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -63,9 +67,11 @@ export function BookOpeningProvider({ children }: { children: ReactNode }) {
       right: single ? left ?? right : right, single })
   }
 
-  return <OpeningContext.Provider value={{ opening: !!trip, featuredId, feature, openAlbum, closeAlbum }}>
+  return <OpeningContext.Provider value={{ opening: !!trip, featuredId, feature, openAlbum, closeAlbum, paperCuts, setPaperCuts }}>
     <div className="h-full" data-journey={trip ? (trip.opening ? 'open' : 'close') : undefined}>{children}</div>
-    {trip && <OpeningOverlay trip={trip} travel={travel} />}
+    {trip && <ReliefContext.Provider value={paperCuts ? trip.album : null}>
+      <OpeningOverlay trip={trip} travel={travel} />
+    </ReliefContext.Provider>}
   </OpeningContext.Provider>
 }
 
@@ -119,6 +125,17 @@ function OpeningOverlay({ trip, travel }: { trip: Journey; travel: (next: null) 
         { transform: single ? 'rotateY(-109deg)' : 'rotateY(-180deg)', offset: 1 },
       ])
       run(shadows, [{ opacity: .48 }, { opacity: .48, offset: .32 }, { opacity: 0, offset: .85 }, { opacity: 0 }])
+      // 硬封面离开右页后再立起纸景，合书时反向播放。
+      root.querySelectorAll<HTMLElement>('[data-pop-page]').forEach(page => {
+        page.dataset.folding = ''
+        run(page, [
+          { '--pc-fold':'1', '--pc-wave':'0' },
+          { '--pc-fold':'1', '--pc-wave':'0', offset:.33, easing:'ease-in' },
+          { '--pc-fold':'.48', '--pc-wave':'1', offset:.60, easing:'ease-out' },
+          { '--pc-fold':'0', '--pc-wave':'0', offset:.95 },
+          { '--pc-fold':'0', '--pc-wave':'0' },
+        ])
+      })
       glide.onfinish = done
     })
     return () => {
@@ -138,7 +155,7 @@ function OpeningOverlay({ trip, travel }: { trip: Journey; travel: (next: null) 
       </div>
       <div className="journey-hinge">
         <div className="journey-front"><BookCover album={album} showPages={false} /></div>
-        {!single && <div className="journey-back">
+        {!single && <div className="journey-back book-shadow">
           {left ? <BookPage size={album.pageSize} page={left} side="left" thickness={0} />
             : <BookCoverInside album={album} width={width} height={height} />}
         </div>}

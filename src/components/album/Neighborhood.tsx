@@ -1,6 +1,6 @@
 import { Horizon, ivory, place, seq, Wing } from './SceneParts'
 
-function House({night = false}: {night?:boolean}) {
+export function House({night = false}: {night?:boolean}) {
   return <g className="sc-cut">
     <path d="M-112 0V-157L0-268 112-157V0" fill={night?'#eeaf72':'#ffe2a8'} stroke="#854030" strokeWidth="3"/>
     <path d="M-112-127L0-226 112-127V-157L0-268-112-157Z" fill="#a8563a"/>
@@ -20,7 +20,7 @@ function House({night = false}: {night?:boolean}) {
   </g>
 }
 
-function AppleTree() {
+export function AppleTree() {
   return <g className="sc-cut">
     <path d="M-8 0L-4-224 13 0" fill="#61392a"/>
     <g className="sc-tree">

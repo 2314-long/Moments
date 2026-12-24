@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Layers, Maximize2, Minimize2 } from 'lucide-react'
+import { ReliefContext } from '@/components/book/PageRelief'
 import type { Album, Page } from '@/types/album'
 import { BOOK_GAP, BookSpread, type FlipVisual } from '@/components/book/BookSpread'
 import { BookPage } from '@/components/book/BookPage'
@@ -106,7 +107,7 @@ export function Reader({
 }: ReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
-  const { opening } = useBookOpening()
+  const { opening, paperCuts, setPaperCuts } = useBookOpening()
   const single = useMedia('(max-width: 700px)')
   const reducedMotion = useMedia('(prefers-reduced-motion: reduce)')
   const spreads = useMemo<PageSpread[]>(() => {
@@ -128,6 +129,20 @@ export function Reader({
   const { flip, animate, beginDrag, updateDrag, endDrag, busyRef, hold, clear } =
     useFlipDriver(rootRef, spreadIndex, spreads.length, reducedMotion, commit)
   const blocked = opening || paused || zoomed
+  // 直达内页、重新开启纸雕时也能看见展开过程。接手拖动时立刻让出控制权。
+  const turnWasActive = useRef(false)
+  useLayoutEffect(() => {
+    const justLanded = turnWasActive.current
+    turnWasActive.current = opening || !!flip
+    if (opening || flip || justLanded || !paperCuts || reducedMotion) return
+    const animations: Animation[] = []
+    rootRef.current?.querySelectorAll<HTMLElement>('.relief-scene').forEach(scene => {
+      if (scene.animate) animations.push(scene.animate([
+        { '--pc-fold': '1' }, { '--pc-fold': '0' },
+      ], { duration: 680, easing: 'cubic-bezier(.28,.06,.22,1)' }))
+    })
+    return () => animations.forEach(animation => animation.cancel())
+  }, [opening, flip, paperCuts, reducedMotion])
   // 印章在封面落稳后盖下。翻回同一页时保留原本的静态排版。
   const wasOpening = useRef(false)
   useLayoutEffect(() => {
@@ -327,6 +342,7 @@ export function Reader({
         <div data-book-frame="" data-single={single} className="book-shadow"
           style={{ width: width * ratio, height: size.height * ratio, '--cloth': clothColor(album) } as CSSProperties}>
           <div className="absolute left-0 top-0 origin-top-left" style={{ width, height: size.height, transform: 'scale(' + ratio + ')' }}>
+            <ReliefContext.Provider value={paperCuts ? album : null}>
             {single ? (
               <div className="single-sheet" data-progress={flip?.progress ?? 0}>
                 {base && <BookPage page={base} size={size} side="single" thickness={0} />}
@@ -342,6 +358,7 @@ export function Reader({
               <BookSpread size={size} left={left} right={right} flip={visual}
                 emptySlot={side => <BookCoverInside end={side === 'right'} album={album} width={size.width} height={size.height} />} />
             )}
+            </ReliefContext.Provider>
             {onMoveTextElement && !flip && !blocked && (
               <TextMoveOverlays pages={[left, right]} pageWidth={size.width} pageHeight={size.height}
                 interactive scale={ratio} onMove={onMoveTextElement} onEdit={onEditTextElement}
@@ -356,6 +373,9 @@ export function Reader({
         <span aria-live="polite">{displayed} <small>/ {album.pages.length}</small></span>
         <button className="circle-action" aria-label="下一页" disabled={!!flip || blocked || spreadIndex >= total - 1}
           onClick={() => animate('next')}><ChevronRight size={19} /></button>
+        <button className="circle-action paper-toggle" disabled={!!flip || opening || paused}
+          title={paperCuts ? '隐藏纸雕，查看原稿' : '展开立体纸雕'} aria-label="立体纸雕" aria-pressed={paperCuts}
+          onClick={() => setPaperCuts(!paperCuts)}><Layers size={17}/></button>
         <button className="circle-action reader-zoom" disabled={!!flip || opening || paused} aria-label={zoomed ? '还原大小' : '放大阅读'}
           onClick={() => setZoomed(v => !v)}>{zoomed ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
       </div>

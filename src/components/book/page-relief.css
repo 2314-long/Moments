@@ -1,0 +1,95 @@
+/* 每一张纸在同一局部透视中有独立的铰链，翻动书板时不改变外层尺寸。 */
+@property --pc-wave {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --pc-fold {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.relief-scene {
+  position:absolute; inset:0; pointer-events:none; user-select:none;
+  perspective:1800px; perspective-origin:50% 39%;
+}
+.relief-plane {
+  position:absolute; transform-origin:50% 100%;
+  --hinge:clamp(0,calc(var(--pc-fold,0) * 1.35 - var(--lag,0)),1);
+  transform:rotateX(calc(-8deg - 80deg * var(--hinge)));
+  opacity:clamp(0,calc((1 - var(--hinge))*4),1);
+}
+.relief-plane>svg {
+  display:block; width:100%; height:100%; overflow:visible;
+  filter:drop-shadow(1px 2px 0 #633b2aa1) drop-shadow(5px 9px 5px #60371f4d);
+}
+.relief-far,.relief-near {bottom:-2px;left:0;transform-origin:50% 100%}
+.relief-far {--lag:.34}
+.relief-near {--lag:.03}
+.relief-far>svg,.relief-near>svg {filter:drop-shadow(1px -2px 0 #ffedbc) drop-shadow(2px -5px 5px #5437204d)}
+.relief-main {--lag:.18}
+.relief-main[data-hinge=left] {transform-origin:25% 100%}
+.relief-main[data-hinge=right] {transform-origin:75% 100%}
+.relief-small {--lag:.1}
+.relief-accent {--lag:.26;transform-origin:50% 0;transform:rotateX(calc(7deg + 82deg * var(--hinge)))}
+.relief-accent>svg {filter:drop-shadow(1px 2px .5px #814e3380) drop-shadow(3px 5px 4px #66371936)}
+.relief-plane .sc-cut {filter:none}
+.relief-plane .sc-crane {animation:none}
+
+@media (prefers-reduced-motion:no-preference) {
+  /* 折叠途中达到最大行程，手指回拉时每个零件沿原轨迹复位。 */
+  .relief-scene {
+    --fold:var(--pc-fold,0);
+    --travel:calc(4 * var(--fold) * (1 - var(--fold)));
+  }
+  .relief-drift {
+    animation:relief-drift 4.8s ease-in-out infinite alternate;
+    transform-origin:50% 90%;rotate:calc(12deg * var(--travel));
+  }
+  .relief-boat {transform-origin:50% 84%;rotate:calc(-13deg * var(--travel));translate:calc(28px * var(--travel)) 0}
+  .relief-tassel {transform-origin:252px 136px;rotate:calc(34deg * var(--travel))}
+  .relief-scene .sc-hand {rotate:calc(135deg * var(--fold))}
+  .relief-letter {translate:0 calc(-44px * var(--travel))}
+  .relief-wing {scale:calc(1 - .92 * var(--fold)) 1}
+  .relief-scene .sc-gift-lid {translate:0 calc(-26px * var(--travel));rotate:calc(-10deg * var(--travel))}
+  .relief-candle {translate:0 calc(59px * var(--fold))}
+  .relief-scene .sc-tree {translate:calc(24px * var(--travel)) 0}
+  .relief-scene .sc-lit {fill:color-mix(in srgb, #fffadd calc(100% * var(--travel)), #ffdf7e)}
+  .relief-scene .sc-rotor {rotate:calc(68deg * var(--fold))}
+  .relief-scene .sc-gondola {rotate:calc(-68deg * var(--fold))}
+  .relief-pencil {translate:0 calc(74px * var(--fold))}
+  .relief-pencil:nth-child(2) {translate:0 calc(33px * var(--fold))}
+  .relief-scene .sc-flap {scale:1 calc(1 - .86 * var(--fold))}
+  .relief-lens {transform-origin:148px 151px;rotate:calc(180deg * var(--fold))}
+  .relief-steam {animation:ca-aroma 2.91s ease-out infinite;transform-box:fill-box;transform-origin:center}
+  .relief-flame {animation:ca-flicker 1s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom center}
+  .relief-scene[data-relief=love] .relief-accent>svg {animation:ca-pulse 3.8s infinite}
+  @keyframes relief-drift {from{translate:-5px -9px}to{translate:7px 9px}}
+  [data-pop-page] [data-paper-element] {
+    --wave:var(--pc-wave,0);
+    --spring:calc(var(--wave) * var(--flutter,1));
+    --tilt:0deg; --roll:0deg; --raise:0px;
+  }
+  [data-pop-page] [data-paper-kind=photo] {--tilt:10deg;--roll:1.6deg;--raise:9px}
+  [data-pop-page] [data-paper-kind=map] {--tilt:7deg;--raise:5px}
+  [data-pop-page] [data-paper-kind=note] {--tilt:25deg;--roll:4deg;--raise:12px}
+  [data-pop-page] [data-paper-kind=sticker] {--tilt:32deg;--roll:9deg;--raise:18px}
+  [data-pop-page] [data-paper-kind=stamp] {--tilt:8deg;--roll:5deg;--raise:7px}
+  [data-pop-page] [data-paper-kind=art-text] {--tilt:15deg;--roll:2deg;--raise:10px}
+  [data-pop-page][data-folding] .relief-material {
+    transform-origin:50% 95%;
+    transform:perspective(1300px) translateY(calc(-1 * var(--raise) * var(--wave)))
+      rotateX(calc(var(--tilt) * var(--wave))) rotateZ(calc(var(--roll) * var(--spring)));
+  }
+  [data-pop-page][data-folding] :is([data-paper-kind=sticker],[data-paper-kind=note],[data-paper-kind=photo]) .relief-material {
+    filter:drop-shadow(3px calc(11px * var(--wave)) 6px rgb(71 43 21 / calc(.27 * var(--wave))));
+  }
+}
+.relief-material {width:100%;height:100%}
+.studio .reader-pager .paper-toggle[aria-pressed=true] {background:var(--fibre),#31594e}
+.reader-pager .paper-toggle[aria-pressed=true] svg {color:#fff0c9}
+.reader-pager .reader-zoom {position:static}
+@media (max-width:390px) {.studio .reader-pager{gap:8px}}
+@media (prefers-reduced-motion:reduce) {
+  .relief-scene * {animation:none!important}
+}

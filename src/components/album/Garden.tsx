@@ -1,6 +1,6 @@
 import { Horizon, place, Scatter, seq, Sprig, Wing, type Point } from './SceneParts'
 
-function Blossom({ x, y, size, light }: Point & {size:number; light:boolean}) {
+export function Blossom({ x, y, size, light }: Point & {size:number; light:boolean}) {
   return <g transform={place(x,y,size,x%72)}>
     {seq(5).map(i=><g key={i} transform={'rotate('+i*72+')'}>
       <path d="M0 2C-55-31-28-66 0-47C31-64 45-28 0 2" fill={light?'#f09a96':'#b84054'} stroke="#ac4853"/>

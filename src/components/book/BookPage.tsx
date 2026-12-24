@@ -1,10 +1,11 @@
-import { memo } from 'react'
+import { memo, useContext } from 'react'
 import type { CSSProperties } from 'react'
 import type { Page } from '@/types/album'
 import { PaperBackground } from '@/components/paper/PaperBackground'
 import { AlbumElementView } from '@/components/elements/AlbumElementView'
 import { PAGE_HEIGHT } from '@/lib/designTokens'
 import { measuredTextHeight } from '@/lib/textLayout'
+import { PageRelief, ReliefContext, materialStyle } from './PageRelief'
 
 /**
  * 一页「厚纸板」。
@@ -90,6 +91,7 @@ const PageFaceContent = memo(function PageFaceContent({
   face: 'front' | 'back'
 }) {
   const isBack = face === 'back'
+  const relief = useContext(ReliefContext)
   // 背面看到的装订侧与正面相反：右页翻过去之后，装订边就到了它的右侧
   const effSide: PageSide =
     side === 'single' ? 'single' : isBack ? (side === 'left' ? 'right' : 'left') : side
@@ -97,6 +99,7 @@ const PageFaceContent = memo(function PageFaceContent({
   return (
     <div
       className="absolute inset-0 overflow-hidden"
+      data-pop-page={relief ? effSide : undefined}
       style={{
         backgroundColor: page.background.color,
         /* 常驻合成层：从挂载起就固定文字为灰度抗锯齿，
@@ -111,13 +114,14 @@ const PageFaceContent = memo(function PageFaceContent({
         height={size.height}
         side={effSide}
       />
+      {relief && <PageRelief page={page} />}
 
       {/*
         内容层：照片、文字、贴纸、便签 —— 它们都只是「贴在纸板上的东西」。
         内容的方向由调用方的 3D 变换负责摆正，这里不再做任何镜像。
       */}
       <div className="absolute inset-0">
-        {page.elements.map((element) => {
+        {page.elements.map((element, index) => {
           // 与阅读器交互层保持一致：兼容修复前只存了首行高度的旧文字。
           const height =
             element.kind === 'text' || element.kind === 'art-text'
@@ -129,6 +133,7 @@ const PageFaceContent = memo(function PageFaceContent({
               data-paper-element={element.id}
               data-paper-kind={element.kind}
               style={{
+                ...materialStyle(index),
                 position: 'absolute',
                 left: element.x,
                 top: element.y,
@@ -139,7 +144,9 @@ const PageFaceContent = memo(function PageFaceContent({
                 opacity: element.opacity,
               }}
             >
-              <AlbumElementView element={element} />
+              <div className="relief-material">
+                <AlbumElementView element={element} />
+              </div>
             </div>
           )
         })}

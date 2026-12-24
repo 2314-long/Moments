@@ -1,14 +1,17 @@
 import { Horizon, ivory, party, place, Scatter, seq, Wing } from './SceneParts'
 
-function Gift({ tone }: {tone: number}) {
+export function Gift({ tone }: {tone: number}) {
   return <g className="sc-cut">
     <path d="M-80 0H80V132H-80Z" fill={party[tone]}/>
     <path d="M53 0H80V132H53ZM-80 0H80V26L-80 18Z" fill="#5b1c2944"/>
     {seq(6).map(i=><circle key={i} cx={i%2?36:-42} cy={40+Math.floor(i/2)*36} r="6" fill={ivory}/>)}
-    <rect x="-88" y="-13" width="176" height="28" fill={party[tone]} stroke="#68262555" strokeWidth="3"/>
-    <path d="M-13-12H13V132H-13Z" fill={ivory}/>
-    <path d="M0-8C-108-28-30-107 0-8C36-102 103-28 0-8Z" stroke="#ffc251" fill="none" strokeWidth="14"/>
-    <circle cy="-10" r="14" fill="#ffe09a"/>
+    <path d="M-13 0H13V132H-13Z" fill={ivory}/>
+    <g className="sc-gift-lid">
+      <rect x="-88" y="-13" width="176" height="28" fill={party[tone]} stroke="#68262555" strokeWidth="3"/>
+      <path d="M-13-12H13V16H-13Z" fill={ivory}/>
+      <path d="M0-8C-108-28-30-107 0-8C36-102 103-28 0-8Z" stroke="#ffc251" fill="none" strokeWidth="14"/>
+      <circle cy="-10" r="14" fill="#ffe09a"/>
+    </g>
   </g>
 }
 

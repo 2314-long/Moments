@@ -33,7 +33,7 @@ const fir = [
   ['#d69136', '#ad632f', '#e9ad43', '#ffda84'],
 ]
 
-function Pine({ x, y, h, tone = 0 }: { x:number; y:number; h:number; tone?:number }) {
+export function Pine({ x, y, h, tone = 0 }: { x:number; y:number; h:number; tone?:number }) {
   const [a,b,c,d] = fir[tone]
   return <g transform={`translate(${x} ${y}) scale(${h/160})`}>
     <path d="M-13 0l70-18 28 7-70 14Z" fill="#304435" opacity=".31"/>
@@ -54,7 +54,7 @@ function Grove({ trees }: { trees: [number, number, number, number?][] }) {
   return <g className="paper-grove">{trees.map(([x,y,h,tone],i)=><Pine key={i} {...{x,y,h,tone}} />)}</g>
 }
 
-function Peak({ x, y, scale, shade = false }: { x:number; y:number; scale:number; shade?:boolean }) {
+export function Peak({ x, y, scale, shade = false }: { x:number; y:number; scale:number; shade?:boolean }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
     <path d="M-237 225L-128 118 -104 109 -36 29 0 0 55 63 76 75 112 126 151 140 246 225Z" fill={shade?'#5b8586':'#85a59b'} stroke="#596e66" strokeWidth="1.6"/>
     <path d="M-235 224L-126 118 -104 110 -36 30 0 0 -49 101 -53 134 -143 225" fill={shade?'#769e94':'#9eb6a0'}/>
@@ -192,8 +192,8 @@ function Bouquet({ east }: {east?:boolean}) {
   </svg>
 }
 
-function Balloon() {
-  return <svg className="airmail" viewBox="0 0 140 182">
+export function Balloon({ inset = false }: { inset?: boolean }) {
+  return <svg className={inset ? undefined : 'airmail'} viewBox="0 0 140 182">
     <path d="M46 107L58 148H82L94 107M70 115V147" stroke="#805333" strokeWidth="3" fill="none"/>
     <path d="M55 145H85L81 166L59 166Z" fill="#bd7640" stroke="#77422d" strokeWidth="2"/>
     <path d="M57 145H68V165H59Z" fill="#edac4e"/>
@@ -208,8 +208,8 @@ function Balloon() {
   </svg>
 }
 
-function PaperBoat() {
-  return <svg className="lake-boat" viewBox="0 0 180 144">
+export function PaperBoat({ inset = false }: { inset?: boolean }) {
+  return <svg className={inset ? undefined : 'lake-boat'} viewBox="0 0 180 144">
     <path d="M15 123Q78 111 175 126L140 132 64 130Z" fill="#2f6362" opacity=".65"/>
     <path d="M21 102L147 96 126 118 53 120Z" fill="#ce5035" stroke="#733d2b" strokeWidth="2"/>
     <path d="M29 105L141 99 106 109 48 113Z" fill="#f9cc87"/>

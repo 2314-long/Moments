@@ -1,6 +1,6 @@
 import { Horizon, ivory, party, place, seq, Wing } from './SceneParts'
 
-function FerrisWheel() {
+export function FerrisWheel() {
   return <g transform="translate(122 179)" className="sc-cut">
     <path d="M-114 264L0-17 114 264" stroke="#a24239" strokeWidth="25" fill="none"/>
     <path d="M-114 264L0-17 114 264" stroke="#f1794d" strokeWidth="10" fill="none"/>

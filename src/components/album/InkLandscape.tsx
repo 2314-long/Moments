@@ -1,6 +1,6 @@
 import { Horizon, place, Wing } from './SceneParts'
 
-function Crane() {
+export function Crane() {
   return <g className="sc-crane">
     <path d="M-43 1L-136 7M-41 4L-142 16" stroke="#2f4043" strokeWidth="4"/>
     <path d="M-84 10Q-16-18 17-11C61-3 79-26 107-20L112-13Q83-17 54 4Q-3 28-84 10" fill="#fff9e6" stroke="#485253" strokeWidth="1.8"/>

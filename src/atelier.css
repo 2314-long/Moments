@@ -128,11 +128,17 @@
 .journey {position:fixed;inset:0;z-index:100;overflow:hidden;perspective:1900px;touch-action:none}
 .journey-book {position:absolute;top:0;left:0;visibility:hidden;transform-style:preserve-3d}
 .journey-base,.journey-hinge,.journey-front,.journey-back,.journey-shadow{position:absolute;inset:0}
-.journey-base,.journey-back {background:#faf5e8;overflow:hidden;border-radius:5px}
+.journey-base,.journey-back {overflow:hidden}
 .journey-hinge{transform-origin:left center;transform-style:preserve-3d}
-.journey-front,.journey-back{backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 14px 35px #35260929}
-.journey-front{transform:translateZ(1px)}
-.journey-back {transform:rotateY(180deg);box-shadow:-6px 5px 0 #d2c8b0,-8px 9px 0 var(--cloth),-5px 16px 35px #251d1040}
+.journey-front,.journey-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.journey-front{transform:translateZ(1px);box-shadow:0 14px 35px #35260929}
+/* 封面落平时与右页共面。沿装订边裁掉越界的外投影，避免 3D 排序变化让右页突然变暗。 */
+.journey-back.book-shadow {
+  transform:rotateY(180deg);
+  clip-path:inset(-180px 0 -180px -180px);
+  border-radius:6px 0 0 6px;
+}
+.journey-book:has(.journey-back) .journey-base {border-radius:0 6px 6px 0}
 .journey-shadow{background:linear-gradient(90deg,#211708bd,#3d2b1387,transparent)}
 [data-journey] .hero-book,[data-journey] [data-book-frame] {visibility:hidden}
 [data-journey] .shelf-center,[data-journey] .hero-book {animation-duration:.001s}
