@@ -1,0 +1,37 @@
+.sticker-motion,.sticker-design,.noto-art,.noto-canvas {
+  display:block;width:100%;height:100%;position:relative;
+}
+.noto-art {container-type:size}
+.noto-art > span:first-child:not(.noto-canvas) {display:grid;place-items:center;font-size:80cqw;line-height:1}
+.noto-canvas {position:absolute;inset:0}
+.noto-canvas canvas {display:block}
+.sticker-motion > i {position:absolute;inset:0;pointer-events:none}
+.sticker-motion > i b,.sticker-motion > i.sticker-burst {
+  position:absolute;left:46%;top:46%;width:8%;height:8%;background:#f0b444;
+  border-radius:20%;pointer-events:none;
+}
+.sticker-motion > i:nth-child(2n) b,.sticker-motion > i.sticker-burst:nth-child(2n) {background:#e86952}
+.sticker-motion > i:nth-child(3n) b,.sticker-motion > i.sticker-burst:nth-child(3n) {background:#4daca1}
+.sticker-motion[data-motion=glint] > i b,.sticker-motion > i.sticker-burst:nth-child(odd) {
+  background:#ffb326;width:20%;height:20%;left:40%;top:-6%;
+  clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);
+}
+.sticker-motion > i.sticker-burst:nth-child(odd) {top:40%}
+@media (prefers-reduced-motion:no-preference) {
+  .book-view [data-live-sticker] {cursor:pointer}
+  [data-motion=float] > .sticker-design {animation:stkr-float 3.7s ease-in-out infinite}
+  [data-motion=bounce] > .sticker-design {transform-origin:50% 95%;animation:stkr-bounce 1.9s ease-in-out infinite}
+  [data-motion=sway] > .sticker-design {transform-origin:50% 13%;animation:stkr-sway 2.5s ease-in-out infinite alternate}
+  [data-motion=pulse] > .sticker-design {animation:stkr-pulse 1.86s ease-out infinite}
+  [data-motion=spin] > .sticker-design {animation:stkr-spin 7s linear infinite}
+  [data-motion=glint] > i b {animation:stkr-glint 2.7s infinite both}
+  [data-motion=confetti] > i b {animation:stkr-confetti 2.08s cubic-bezier(.21,.6,.48,1) infinite both}
+  @keyframes stkr-float {0%,100%{transform:translateY(5%) rotate(-3deg)}50%{transform:translateY(-10%) rotate(4deg)}}
+  @keyframes stkr-bounce {0%,58%,100%{transform:none}10%,37%{transform:scale(1.06,.91)}24%{transform:translateY(-18%) scale(.97,1.05)}47%{transform:translateY(-6%)}}
+  @keyframes stkr-sway {from{rotate:-14deg}to{rotate:14deg}}
+  @keyframes stkr-pulse {0%,31%,100%{scale:1}9%,22%{scale:1.14}15%{scale:.97}}
+  @keyframes stkr-spin {to{rotate:360deg}}
+  @keyframes stkr-glint {0%,58%,100%{scale:0;opacity:0}74%{scale:1.15;opacity:1;rotate:80deg}91%{scale:.7;rotate:110deg}}
+  @keyframes stkr-confetti {0%,6%{transform:scale(.2);opacity:0}22%{opacity:1}65%{transform:translateY(-730%) rotate(210deg);opacity:1}88%,100%{transform:translateY(-850%) rotate(330deg) scale(.35);opacity:0}}
+}
+@media(prefers-reduced-motion:reduce) {.sticker-motion>i{display:none}}

@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { addAnimatedPacks } from './animatedPacks'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 
 type Picture = { body: string; hidden?: boolean; width?: number; height?: number }
 type Pack = { width?: number; height: number; icons: Record<string, Picture> }
-type Emoji = { hexcode: string; label: string; tags?: string[]; skins?: Emoji[] }
+type Emoji = { hexcode: string; group: number; subgroup: number; label: string; tags?: string[]; skins?: Emoji[] }
 
 const read = (path: string) => readFileSync(join(process.cwd(), 'node_modules', path), 'utf8')
 const fonts = ['ma-shan-zheng', 'zcool-kuaile', 'zcool-xiaowei', 'zcool-qingke-huangyou', 'long-cang', 'zhi-mang-xing']
@@ -40,12 +41,28 @@ const normalize = (s:string) => s.toLowerCase().replace(/-fe0f/g, '')
 /** 索引和图形分发为独立的同源静态资源。书架无需加载图集。 */
 export function materialPacks(): Plugin {
   const assets = new Map<string, string | (() => Buffer)>()
-  const catalog: { id: string; name: string; group: string; tags: string }[] = []
+  const catalog: { id: string; name: string; group: string; tags: string; subgroup?: string }[] = []
   const chars: Record<string, string> = JSON.parse(read('@iconify-json/fluent-emoji-flat/chars.json'))
   const words = new Map<string, Emoji>()
-  for (const emoji of JSON.parse(read('emojibase-data/zh/data.json')) as Emoji[]) {
+  const emojis = JSON.parse(read('emojibase-data/zh/data.json')) as Emoji[]
+  // 两个表情包按相同的 Unicode 子类归档，避免太阳和时钟都被收进“旅行”。
+  const { subgroups } = JSON.parse(read('emojibase-data/zh/messages.json')) as { subgroups: { order: number; key: string }[] }
+  const subgroup = new Map(subgroups.map(row => [row.order, row.key]))
+  const byIcon = new Set(['graduation-cap', 'camera', 'camera-with-flash', 'sparkles', 'sunrise', 'sunset',
+    'compass', 'backpack', 'ticket', 'admission-tickets', 'milky-way', 'shooting-star'])
+  const refined = new Map<string, string>()
+  for (const emoji of emojis) {
+    const baseName = chars[normalize(emoji.hexcode)] ?? ''
+    const family = /^(baby|child|breast-feeding|pregnant-\w+|\w+-feeding-baby|people-hugging)$/.test(baseName)
+    const unicodeGroup = family ? 'family' : subgroup.get(emoji.subgroup)
     for (const entry of [emoji, ...emoji.skins ?? []]) {
-      const name = chars[normalize(entry.hexcode)]
+      const code = normalize(entry.hexcode)
+      const name = chars[code]
+      const topic = name && (unicodeGroup === 'sky-weather' || byIcon.has(name)) ? name : unicodeGroup
+      if (topic) {
+        refined.set('noto/' + code.replaceAll('-', '_'), topic)
+        if (name) refined.set('fluent/' + name, topic)
+      }
       if (name) words.set(name, { ...entry, tags: emoji.tags })
     }
   }
@@ -73,11 +90,18 @@ export function materialPacks(): Plugin {
       })
     }
   }
+  addAnimatedPacks(assets, catalog, read, emojis, chars, keywords)
+  for (const row of catalog) row.subgroup = refined.get(row.id)
   assets.set('catalog.json', JSON.stringify(catalog))
 
   const mit = read('emojibase-data/LICENSE')
   const license = (owner: string) => mit.replace(/^Copyright .*$/m, 'Copyright (c) ' + owner)
   const credits = [
+    'Animated emoji by Google Noto · CC BY 4.0 · https://googlefonts.github.io/noto-emoji-files/',
+    'Meteocons · https://github.com/basmilius/meteocons', license('2020-present Bas Milius'),
+    'Material Line Icons · https://github.com/cyberalien/line-md', license('2020 Vjacheslav Trushkin'),
+    'Lottie Web · https://github.com/airbnb/lottie-web', read('lottie-web/LICENSE.md'),
+    read('optio-emoji-animated/NOTICE'), read('optio-emoji-animated/LICENSE'),
     'Fluent Emoji Flat · https://github.com/microsoft/fluentui-emoji', license('Microsoft Corporation.'),
     'Lucide · https://lucide.dev/license', read('lucide-react/LICENSE').replace(/^Copyright .*$/m, 'Copyright (c) 2026 Lucide Icons and Contributors'), license('2013-present Cole Bemis'),
     'Emojibase · https://github.com/milesj/emojibase', mit,
@@ -102,7 +126,8 @@ export function materialPacks(): Plugin {
         const key = req.url?.slice(1).split('?')[0] ?? ''
         const asset = assets.get(key)
         if (!asset) return next()
-        const mime = key.endsWith('.woff2') ? 'font/woff2' : key.endsWith('.svg') ? 'image/svg+xml'
+        const mime = key.endsWith('.gz') ? 'application/gzip'
+          : key.endsWith('.woff2') ? 'font/woff2' : key.endsWith('.svg') ? 'image/svg+xml'
           : key.endsWith('.css') ? 'text/css' : key.endsWith('.json') ? 'application/json' : 'text/plain'
         res.setHeader('Content-Type', mime + (mime.startsWith('text/') ? '; charset=utf-8' : ''))
         res.end(typeof asset === 'string' ? asset : asset())

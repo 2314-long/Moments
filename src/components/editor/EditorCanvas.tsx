@@ -529,7 +529,7 @@ export function EditorCanvas({
       if (parsed?.kind === 'sticker') {
         useEditorStore
           .getState()
-          .addStickerElement(parsed.stickerId, { x: target.x, y: target.y, pageId: target.pageId })
+          .addStickerElement(parsed.stickerId, { x: target.x, y: target.y, pageId: target.pageId, motion: parsed.motion })
       }
     },
     [clearDrop, dropTarget],

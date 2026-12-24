@@ -27,7 +27,7 @@ pnpm dev              # 启动开发服务器 → http://127.0.0.1:5273
 ```bash
 pnpm build            # 生产构建（tsc -b && vite build）
 pnpm preview          # 预览生产构建
-pnpm test             # 编辑器几何 / 层级逻辑单元测试（33 个用例）
+pnpm test             # 编辑器、翻页、图集与素材等单元测试
 pnpm check            # 一次跑完：引用校验 + 测试 + 全量类型检查（含 tsc -b）
 pnpm gen:assets       # 重新生成 demo 照片（纯 Node，无第三方依赖）
 pnpm shot "/" out.png # 无头截图，用于快速确认页面渲染正常
@@ -36,6 +36,14 @@ node scripts/audit-flip-frames.mjs   # 把纸板定格在动画时间线的若�
 ```
 
 ---
+
+## 动态贴纸
+
+在阅读页选择「制作 → 贴纸」，可预览、搜索、收藏和添加动画。双击已有贴纸，选中效果后点「只改动效」，可以保留原图和排版。在阅读模式轻点动态贴纸能触发彩纸，拖动仍会翻页。系统开启减少动态效果时默认显示静态画面。
+
+- [Google Noto 动画表情](https://googlefonts.github.io/noto-emoji-files/?view=docs)采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，通过 `optio-emoji-animated` 分发原始压缩数据，按需加载 Lottie Canvas 播放器。
+- [Meteocons](https://github.com/basmilius/meteocons) 和 [Material Line Icons](https://github.com/cyberalien/line-md) 提供 SVG 动画。构建时还会生成用于定格和缩略图的静态版本。
+- 发布时保留整个 `materials/` 目录，包括 `noto/*.json.gz` 和 `credits.txt`。支持 `DecompressionStream` 的浏览器会解压动画数据，较旧浏览器或缺失文件时显示对应表情字形。相册只存素材编号和可选动效，旧贴纸的默认表现保持不变。
 
 ## 技术栈与关键取舍
 

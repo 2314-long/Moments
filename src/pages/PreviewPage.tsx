@@ -1,5 +1,6 @@
 import { ArtStudio } from '@/components/materials/ArtStudio'
 import { StickerLibrary } from '@/components/materials/StickerLibrary'
+import type { StickerMotion } from '@/lib/stickerMotion'
 import { resizeArt, type ArtChoice } from '@/lib/artStyles'
 import { PhotoPicker } from '@/components/album/PhotoPicker'
 import { Daylight, useBookOpening } from '@/components/transition/BookOpeningTransition'
@@ -314,14 +315,24 @@ export function PreviewPage() {
   </div>
   const existingArt = editingTextId ? findTextElement(editingTextId) : undefined
 
-  const pickSticker = (id: string) => {
+  const currentSticker = sticker && sticker !== 'new'
+    ? album.pages.flatMap(page => page.elements).find(e => e.id === sticker) : undefined
+  const pickSticker = (id: string | null, motion: StickerMotion) => {
     const replaceId = sticker !== 'new' ? sticker : null
     const target = replaceId ? album.pages.find(page => page.elements.some(el => el.id === replaceId)) : targetPage
     if (!target) return
     void withCurrentPage(pageId => {
       const editor = useEditorStore.getState()
-      if (!replaceId) return editor.addStickerElement(id, { pageId, autoPlace: true })
-      const next = buildStickerElement(id, {})
+      if (!replaceId) {
+        if (id) editor.addStickerElement(id, { pageId, autoPlace: true, motion })
+        return
+      }
+      if (!id) {
+        editor.updateElements([replaceId], el => el.kind === 'sticker'
+          ? { ...el, data: { ...el.data, motion } } : el, '修改贴纸动效')
+        return
+      }
+      const next = buildStickerElement(id, { motion })
       if (!next || next.kind !== 'sticker') return
       editor.updateElements([replaceId], el => {
         if (el.kind !== 'sticker') return el
@@ -419,7 +430,8 @@ export function PreviewPage() {
       }} />}
 
       {sticker && <StickerLibrary theme={album.theme} onCancel={() => setSticker(null)} onPick={pickSticker}
-        replace={sticker !== 'new'} destination={sticker === 'new' ? destination : null} />}
+        editing={currentSticker?.kind === 'sticker' ? currentSticker : undefined}
+        destination={sticker === 'new' ? destination : null} />}
       {textEditor === 'art' && <ArtStudio theme={album.theme}
         initial={existingArt?.kind === 'art-text' ? existingArt : undefined}
         destination={!editingTextId && destination}

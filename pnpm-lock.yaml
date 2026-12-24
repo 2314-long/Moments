@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      lottie-web:
+        specifier: 5.13.0
+        version: 5.13.0
       lucide-react:
         specifier: 0.454.0
         version: 0.454.0(react@18.3.1)
@@ -48,9 +51,15 @@ importers:
       '@iconify-json/fluent-emoji-flat':
         specifier: 1.2.6
         version: 1.2.6
+      '@iconify-json/line-md':
+        specifier: 1.2.16
+        version: 1.2.16
       '@iconify-json/lucide':
         specifier: 1.2.165
         version: 1.2.165
+      '@iconify-json/meteocons':
+        specifier: 1.2.5
+        version: 1.2.5
       '@types/node':
         specifier: 22.10.2
         version: 22.10.2
@@ -69,6 +78,9 @@ importers:
       emojibase-data:
         specifier: ^17.0.0
         version: 17.0.0(emojibase@18.0.0)
+      optio-emoji-animated:
+        specifier: 0.1.0
+        version: 0.1.0
       postcss:
         specifier: 8.4.49
         version: 8.4.49
@@ -342,8 +354,14 @@ packages:
   '@iconify-json/fluent-emoji-flat@1.2.6':
     resolution: {integrity: sha512-RY47RgPb47fYUiyrA64sIOL0+UU02s29sXpNBbIQRBUlPlfNFTKUmZDERGuxDs/7yNGWqQYvuaSYM1M4fRXlUw==}
 
+  '@iconify-json/line-md@1.2.16':
+    resolution: {integrity: sha512-esHPUQUp30NyqJWa7MNu6ExdG8z/aEFC5r56rVyRGhtJ7acOme6YtYPnDOgVu6p+kk24rM8602xkFuBC6g6x+w==}
+
   '@iconify-json/lucide@1.2.165':
     resolution: {integrity: sha512-S0nKm59gQlAkDFmda2PTUMWJG+QytmeEUULwhlGKTCxdm4Q8S9/bnNN9GF26GR253h/u5RUEWaYkR0WclW3AcA==}
+
+  '@iconify-json/meteocons@1.2.5':
+    resolution: {integrity: sha512-JaSAL4y7n1eM1HKzhHfIWweTvWLYkvBYss1prn/SrdeJA3XPaCm0WYlG62Vsp9EG2/TdeLMNSgtL1WZz+Fo8bA==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -754,6 +772,9 @@ packages:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
 
+  lottie-web@5.13.0:
+    resolution: {integrity: sha512-+gfBXl6sxXMPe8tKQm7qzLnUy5DUPJPKIyRHwtpCpyUEYjHYRJC/5gjUvdkuO2c3JllrPtHXH5UJJK8LRYl5yQ==}
+
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
@@ -805,6 +826,9 @@ packages:
   object-hash@3.0.0:
     resolution: {integrity: sha512-RSn9F68PjH9HqtltsSnqYC1XXoWe9Bju5+213R98cNGttag9q9yAOTzdbsqvIa7aNm5WffBZFpWYr2aWrklWAw==}
     engines: {node: '>= 6'}
+
+  optio-emoji-animated@0.1.0:
+    resolution: {integrity: sha512-PQOZ0CiijC11Rint/tRaCHnkPZFySjDUw8hgVlgNBYwk3izGLn/IqB6pKP03SYO1zdP0Lt3HZjM2920LQ7FTyA==}
 
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
@@ -1251,7 +1275,15 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
+  '@iconify-json/line-md@1.2.16':
+    dependencies:
+      '@iconify/types': 2.0.0
+
   '@iconify-json/lucide@1.2.165':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/meteocons@1.2.5':
     dependencies:
       '@iconify/types': 2.0.0
 
@@ -1597,6 +1629,8 @@ snapshots:
     dependencies:
       js-tokens: 4.0.0
 
+  lottie-web@5.13.0: {}
+
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
@@ -1633,6 +1667,8 @@ snapshots:
   object-assign@4.1.1: {}
 
   object-hash@3.0.0: {}
+
+  optio-emoji-animated@0.1.0: {}
 
   path-parse@1.0.7: {}
 

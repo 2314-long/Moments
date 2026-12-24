@@ -8,6 +8,7 @@ import { BookPage } from '@/components/book/BookPage'
 import { BookCoverInside, clothColor } from '@/components/album/BookCover'
 import { useBookOpening } from '@/components/transition/BookOpeningTransition'
 import { AlbumElementView } from '@/components/elements/AlbumElementView'
+import { celebrateSticker } from '@/components/materials/StickerMotion'
 import { resolveAssetUrl } from '@/storage/assetResolver'
 import { usePhotoStore } from '@/store/photoStore'
 import { buildDuplexSpreads, readerScale, type PageSpread } from '@/lib/bookLayout'
@@ -206,7 +207,7 @@ export function Reader({
   const wheelLock = useRef(0)
   const gesture = useRef<{
     pointer: number; x: number; y: number; lastX: number; time: number; width: number
-    direction: number; speed: number; pageId?: string
+    direction: number; speed: number; pageId?: string; sticker?: HTMLElement
   } | null>(null)
 
   function startTurn(e: React.PointerEvent<HTMLDivElement>) {
@@ -216,7 +217,9 @@ export function Reader({
       const box = node.getBoundingClientRect()
       return e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
     })
-    gesture.current = { pointer:e.pointerId, x:e.clientX, y:e.clientY, time:e.timeStamp,
+    const sticker = !reducedMotion && !onMoveTextElement
+      ? (e.target as Element).closest<HTMLElement>('[data-live-sticker]') : null
+    gesture.current = { pointer:e.pointerId, x:e.clientX, y:e.clientY, time:e.timeStamp, sticker: sticker ?? undefined,
       lastX:e.clientX, direction:0, width:size.width * scale, speed:0, pageId:p?.dataset.readerPage }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -253,7 +256,8 @@ export function Reader({
     gesture.current = null
     if (g.direction) endDrag(e.timeStamp - g.time > 85 ? 0 : g.speed, cancelled)
     else if (!cancelled && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 7) {
-      if (g.pageId && onMoveTextElement) onPickPage?.(g.pageId)
+      if (g.sticker) celebrateSticker(g.sticker)
+      else if (g.pageId && onMoveTextElement) onPickPage?.(g.pageId)
       else if (!onMoveTextElement) animate(e.clientX > e.currentTarget.getBoundingClientRect().left + e.currentTarget.clientWidth / 2 ? 'next' : 'prev')
     }
   }

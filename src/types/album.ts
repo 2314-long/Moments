@@ -215,6 +215,8 @@ export interface StickerElement extends ElementBase {
     glyph: string
     /** 渲染方式：emoji 直出，或内置矢量图形 */
     render: 'glyph' | 'svg' | 'pack'
+    /** 不填沿用素材本身的表现，兼容已保存的静态贴纸。 */
+    motion?: import('@/lib/stickerMotion').StickerMotion
     svgId?: string
     category: StickerCategory
     /** 主色调，用于内置矢量图形 */

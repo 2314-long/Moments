@@ -1,5 +1,7 @@
 import { ArtInk } from './ArtInk'
 import { PackImage } from '@/components/materials/PackImage'
+import { MotionFrame } from '@/components/materials/StickerMotion'
+import { isAnimatedPack } from '@/lib/stickerMotion'
 import { memo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { AlbumElement, ArtTextElement, DateElement, NoteElement, ShapeElement, StampElement, StickerElement, TextElement } from '@/types/album'
@@ -289,7 +291,7 @@ function StampView({ element }: { element: StampElement }) {
 
 function StickerView({ element, thumbnail }: { element: StickerElement; thumbnail?: boolean }) {
   const d = element.data
-  if (d.render === 'pack' && d.svgId) return <PackImage id={d.svgId} tint={d.tint} />
+  if (d.render === 'pack' && d.svgId) return <PackImage id={d.svgId} tint={d.tint} frozen={d.motion === 'still'} thumbnail={thumbnail} />
   if (d.render === 'svg' && d.svgId) {
     return (
       <div
@@ -407,7 +409,9 @@ function AlbumElementViewImpl({ element, thumbnail = false, className, style }: 
       content = <StampView element={element} />
       break
     case 'sticker':
-      content = <StickerView element={element} thumbnail={thumbnail} />
+      content = <MotionFrame motion={element.data.motion} animated={isAnimatedPack(element.data.svgId)} paused={thumbnail}>
+        <StickerView element={element} thumbnail={thumbnail} />
+      </MotionFrame>
       break
     case 'shape':
       content = <ShapeView element={element} />

@@ -1,5 +1,6 @@
 import { suggestedArt, type ArtChoice } from '@/lib/artStyles'
 import { packSticker } from '@/lib/packSticker'
+import type { StickerMotion } from '@/lib/stickerMotion'
 import { freePosition } from '@/lib/placement'
 import { create } from 'zustand'
 import type {
@@ -102,7 +103,7 @@ export interface EditorState {
   addArtTextElement: (templateId?: ArtTextTemplate, opts?: { choice?: ArtChoice; x?: number; y?: number; pageId?: string; text?: string; autoPlace?: boolean }) => void
   addStickerElement: (
     stickerId: string,
-    opts?: { x?: number; y?: number; pageId?: string; autoPlace?: boolean },
+    opts?: { x?: number; y?: number; pageId?: string; autoPlace?: boolean; motion?: StickerMotion },
   ) => void
   addNoteElement: (opts?: { x?: number; y?: number; pageId?: string }) => void
   addStampElement: (opts?: { x?: number; y?: number; pageId?: string }) => void
@@ -1103,7 +1104,7 @@ function reorder(
 
 export function buildStickerElement(
   stickerId: string,
-  opts: { x?: number; y?: number },
+  opts: { x?: number; y?: number; motion?: StickerMotion },
 ): AlbumElement | null {
   const def = STICKER_INDEX.get(stickerId) ?? packSticker(stickerId)
   if (!def) return null
@@ -1121,6 +1122,7 @@ export function buildStickerElement(
     data: {
       glyph: def.glyph ?? '',
       render: def.render,
+      motion: opts.motion,
       svgId: def.svgId,
       category: def.category,
       tint: def.tint,

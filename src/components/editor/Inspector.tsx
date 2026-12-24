@@ -1,4 +1,5 @@
 import { ArtStudio } from '@/components/materials/ArtStudio'
+import { motionChoices, motionNames, isAnimatedPack } from '@/lib/stickerMotion'
 import { resizeArt } from '@/lib/artStyles'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -797,8 +798,14 @@ function StickerSettings({
     <Section title="贴纸">
       <div className="space-y-2">
         <div className="text-[10px] text-ink-500">
-          {element.data.render === 'pack' ? (element.data.svgId?.startsWith('lucide/') ? '可换色线稿' : '彩色矢量贴纸') : element.data.render === 'svg' ? '矢量贴纸可自由换色' : '字形贴纸（emoji）'}
+          {isAnimatedPack(element.data.svgId) ? '动态贴纸' : element.data.render === 'pack' ? (element.data.svgId?.startsWith('lucide/') ? '可换色线稿' : '彩色矢量贴纸') : element.data.render === 'svg' ? '矢量贴纸可自由换色' : '字形贴纸（emoji）'}
         </div>
+        <label className="block text-xs">贴纸动效
+          <select className="field mt-1" value={element.data.motion ?? 'original'}
+            onChange={event => patchData({ motion: event.target.value }, '修改贴纸动效')}>
+            {motionChoices.map(key => <option key={key} value={key}>{motionNames[key]}</option>)}
+          </select>
+        </label>
         {(element.data.render === 'svg' || element.data.svgId?.startsWith('lucide/')) && (
           <ColorRow
             label="颜色"

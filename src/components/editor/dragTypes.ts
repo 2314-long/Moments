@@ -7,5 +7,5 @@
 
 export type DragPayload =
   | { kind: 'photo'; photoId: string; width: number; height: number; label?: string }
-  | { kind: 'sticker'; stickerId: string; width: number; height: number; label?: string }
+  | { kind: 'sticker'; stickerId: string; width: number; height: number; label?: string; motion?: import('@/lib/stickerMotion').StickerMotion }
   | { kind: 'page'; pageId: string; label?: string }
